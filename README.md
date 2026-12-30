@@ -1,4 +1,4 @@
-# 黄金機関・改｜Pachinko Pusher
+# 黄金機関｜Pachinko Pusher
 
 [**在线游玩**](https://pachinko.tangshuyang.com/)　·　[离线单文件](https://github.com/tsy-fred/pachinko-pusher/releases/download/v20261230-b1/pachinko-pusher.html) · [跟达摩学一局](https://pachinko.tangshuyang.com/#tutorial)　·　[下载源码 ZIP](https://github.com/tsy-fred/pachinko-pusher/archive/refs/heads/main.zip)
 
@@ -52,7 +52,7 @@
 # 运行物理、玩法和存档测试
 node --test tests/machine.test.cjs tests/revision.test.cjs
 
-# 将脚本、样式、图片和声音打包到 dist/黄金機関・改.html
+# 将脚本、样式、图片和声音打包为 dist/ 下的单个 HTML 文件
 node tools/standalone.cjs
 ```
 

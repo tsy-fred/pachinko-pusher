@@ -25,6 +25,6 @@ if (/assets\/guide\/|\b(?:src|href)="(?:src|assets)\/|references\/|\.\.\/assets\
 }
 const dir = path.join(root,'dist');
 fs.mkdirSync(dir,{ recursive:true });
-const file = path.join(dir,'黄金機関・改.html');
+const file = path.join(dir,'pachinko-pusher.html');
 fs.writeFileSync(file, html);
 console.log(file, Buffer.byteLength(html), 'bytes');
