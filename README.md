@@ -63,6 +63,11 @@ node tools/standalone.cjs
 | 教学和简体中文 | [tutorial.js](src/tutorial.js) · [language.js](src/language.js) · [chinese.js](src/chinese.js) |
 | 本地存档和迁移 | [storage.js](src/storage.js) |
 
+## Contributors
+
+- [tsy-fred](https://github.com/tsy-fred) · 游戏设计、开发与维护
+- [OpenAI Codex](https://openai.com/codex/) · AI 编程助手，协助开发、测试和文档编写
+
 ## 授权
 
 代码采用 [MIT](LICENSE)。美术、录音与截图保留权利，允许原样分享完整游戏。发布修改版时请替换原素材或另行取得许可。详见[素材使用说明](ASSETS.md)。
