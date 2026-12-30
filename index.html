@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="application-version" content="v20261230 · Build 1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#160e0a">
+  <title>黄金機関 · メダル遊戯台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23e8ad38'/%3E%3Cpath d='M11 11h10v10H11z' fill='%2366320b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="src/cabinet.css">
+  <link rel="preload" as="image" href="assets/iron.png">
+</head>
+<body>
+<svg class="dies" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="gilt" x2="15%" y2="100%">
+      <stop stop-color="#fff5bd"/><stop offset=".4" stop-color="#ffd67d"/>
+      <stop offset=".65" stop-color="#d29241"/><stop offset="1" stop-color="#ffdf92"/>
+    </linearGradient>
+    <path id="petal" d="M-3-11Q-6-29 0-30Q6-29 3-11L0-8Z"/>
+    <g id="bloom">
+      <use href="#petal"/><use href="#petal" transform="rotate(22.5)"/>
+      <use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(67.5)"/>
+    </g>
+  </defs>
+  <symbol id="chrysanthemum" viewBox="-32 -32 64 64">
+    <g fill="currentColor">
+      <use href="#bloom"/><use href="#bloom" transform="rotate(90)"/>
+      <use href="#bloom" transform="rotate(180)"/><use href="#bloom" transform="rotate(270)"/>
+      <path fill-rule="evenodd" d="M0-8A8 8 0 1 1 0 8A8 8 0 1 1 0-8M-4-4V4H4V-4Z"/>
+    </g>
+  </symbol>
+  <symbol id="slot" viewBox="0 0 110 142">
+    <g fill="none" stroke="currentColor">
+      <path d="M15 4H95Q95 15 106 15V127Q95 127 95 138H15Q15 127 4 127V15Q15 15 15 4Z" stroke-width="2"/>
+      <path d="M21 9H89L101 21V121L89 133H21L9 121V21Z M55 26L92 71L55 116L18 71Z"/>
+      <circle cx="55" cy="71" r="31"/>
+    </g>
+    <use href="#chrysanthemum" width="56" height="56" x="27" y="43"/>
+    <path fill="currentColor" d="M55 13L59 19L55 25L51 19Z M55 117L59 123L55 129L51 123Z"/>
+  </symbol>
+  <symbol id="turn" viewBox="0 0 56 40">
+    <path d="M11 3L49 20L11 37L17 20Z" fill="#713608" stroke="#331604" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M11 2L50 19L11 36L17 19Z" fill="url(#gilt)" stroke="#ffdf95" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M14 5L46 19H18Z" fill="#fff1b6"/>
+    <path d="M14 33L46 19L21 23Z" fill="#b16c24"/>
+    <path d="M3 8L7 19L3 30" fill="none" stroke="currentColor" stroke-width="3"/>
+  </symbol>
+  <symbol id="pointer" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M4 2L22 12L4 22L7 12Z"/>
+  </symbol>
+  <symbol id="strike" viewBox="0 0 40 40">
+    <path d="M3 7L15 20L3 33M15 7L27 20L15 33M36 6V34" stroke="currentColor" stroke-width="4.5" fill="none" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="sight" viewBox="0 0 48 48">
+    <path d="M24 1V15M24 33V47M1 24H15M33 24H47" fill="none" stroke="currentColor" stroke-width="4"/>
+    <circle cx="24" cy="24" r="17" fill="none" stroke="currentColor" stroke-width="3"/>
+    <circle cx="24" cy="24" r="5" fill="currentColor"/>
+  </symbol>
+  <symbol id="bolt" viewBox="0 0 40 40">
+    <path d="M22 2L4 24H17L12 39L36 14H23L31 2Z" fill="currentColor"/>
+  </symbol>
+  <symbol id="lever" viewBox="0 0 48 44">
+    <path d="M5 39V30H43V39ZM18 30C18 20 31 20 31 30" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round"/>
+    <path d="M25 24L33 10" stroke="currentColor" stroke-width="4"/>
+    <circle cx="34" cy="9" r="7" fill="currentColor"/>
+    <path d="M6 20Q9 8 20 6M11 21Q14 14 20 12" fill="none" stroke="currentColor" stroke-width="2.8"/>
+  </symbol>
+  <symbol id="shopfront" viewBox="0 0 44 40">
+    <path fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" d="M6 21V36H38V21M13 36V25H22V36M27 25H33V30H27Z"/>
+    <path fill="currentColor" d="M6 3H38L43 15Q39 23 33 16Q28 23 22 16Q16 23 11 16Q5 23 1 15ZM8 5H35V7H8Z" fill-rule="evenodd"/>
+  </symbol>
+  <symbol id="infinity" viewBox="0 0 48 38">
+    <path d="M24 19C19 12 16 7 10 8C0 9 0 29 10 30C16 31 19 26 24 19C29 12 32 7 38 8C48 9 48 29 38 30C32 31 29 26 24 19Z" fill="none" stroke="currentColor" stroke-width="5"/>
+  </symbol>
+  <symbol id="mountain" viewBox="0 0 48 38">
+    <path d="M4 34L21 8H27L44 34H4Z M13 23L19 20 24 23 29 20 35 23" stroke="currentColor" fill="none" stroke-width="3.6" stroke-linejoin="round"/>
+    <circle cx="38" cy="7" r="6" fill="currentColor"/>
+  </symbol>
+  <symbol id="cog" viewBox="0 0 40 40">
+    <path fill="currentColor" fill-rule="evenodd" d="M16 1H24L25 6L29 8L34 6L38 13L34 17V23L38 27L34 34L29 32L25 34L24 39H16L15 34L11 32L6 34L2 27L6 23V17L2 13L6 6L11 8L15 6ZM20 12a8 8 0 1 0 0 16a8 8 0 1 0 0-16Z"/>
+  </symbol>
+  <symbol id="book" viewBox="0 0 40 40">
+    <path d="M3 7Q11 4 20 9Q29 4 37 7V33Q28 30 20 35Q12 30 3 33ZM20 9V35M8 14L15 15M8 20L15 21M25 15L32 14M25 21L32 20" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="pause" viewBox="0 0 40 40">
+    <path fill="currentColor" d="M9 6H17V34H9ZM23 6H31V34H23Z"/>
+  </symbol>
+  <symbol id="play" viewBox="0 0 40 40">
+    <path fill="currentColor" d="M10 5L35 20L10 35Z"/>
+  </symbol>
+  <symbol id="token" viewBox="0 0 40 40">
+    <circle cx="20" cy="20" r="16" fill="none" stroke="currentColor" stroke-width="3"/>
+    <path fill="currentColor" fill-rule="evenodd" d="M20 7a13 13 0 1 0 0 26a13 13 0 1 0 0-26ZM14 14H26V26H14Z"/>
+  </symbol>
+</svg>
+<main id="viewport" aria-label="黄金機関">
+  <div id="cabinet" class="standby" hidden>
+    <canvas id="back" aria-hidden="true"></canvas>
+    <canvas id="scene" aria-label="黄金機関，釘盤と押し台"></canvas>
+    <div id="hardware">
+      <button id="nose" title="達磨の鼻を押して大当り体験" aria-label="達磨の鼻・大当り体験"></button>
+      <section id="wallet" class="meter">
+        <span class="meter-label"><svg aria-hidden="true"><use href="#token"/></svg>所持金</span>
+        <output id="balance">0048</output>
+        <button class="explain" data-hint="wallet" aria-label="所持金の説明"></button>
+      </section>
+      <section id="score" class="meter">
+        <span class="meter-label"><svg aria-hidden="true"><use href="#chrysanthemum"/></svg><span id="score-label">最高回収</span></span>
+        <output id="earned">0000</output>
+        <button class="explain" data-hint="score" aria-label="回収の説明"></button>
+      </section>
+      <div id="attract">
+        <div class="keys">
+          <button class="key amber" id="continue" hidden><svg aria-hidden="true"><use href="#play"/></svg><span>遊戯再開<small id="last-run"></small></span></button>
+          <button class="key red" id="endless"><svg aria-hidden="true"><use href="#infinity"/></svg>無限遊戯</button>
+          <button class="key green" id="campaign"><svg aria-hidden="true"><use href="#mountain"/></svg>無限巡礼</button>
+        </div>
+        <button class="key dark" id="experience">練習と体験</button>
+        <button class="round left" id="help"><svg><use href="#book"/></svg>遊び方</button>
+        <button class="round right" id="settings"><svg><use href="#cog"/></svg>設定</button>
+      </div>
+      <div id="game" hidden>
+        <button class="explain" id="ask" aria-label="達磨に計器の読み方を聞く" title="達磨に計器の読み方を聞く"></button>
+        <div id="talk" role="status" hidden></div>
+        <div id="playfield" aria-label="左右に照準、押し続けて連射、ホイールで角度調整"></div>
+        <button class="round left smack" id="left" aria-keyshortcuts="Q" aria-label="左を叩く Q"><svg aria-hidden="true"><use href="#strike"/></svg><span>左打</span><small>Q</small></button>
+        <button class="round right smack" id="right" aria-keyshortcuts="E" aria-label="右を叩く E"><span>右打</span><small>E</small><svg class="reverse" aria-hidden="true"><use href="#strike"/></svg></button>
+        <button class="key dark" id="pause-key" aria-label="一時停止" title="一時停止 · Esc"><svg><use href="#pause"/></svg></button>
+        <button class="key dark" id="home" title="保存して戻る · M">保存して戻る</button>
+        <button id="forge-key" class="key dark service" aria-keyshortcuts="C" title="機関改造 · C">
+          <svg aria-hidden="true"><use href="#cog"/></svg><b>改造</b><span class="service-line"><kbd aria-hidden="true">C</kbd><small id="craft-meter"></small></span>
+        </button>
+        <button id="drive" class="key dark service" aria-keyshortcuts="R" title="照準補助・全自動 · R">
+          <svg aria-hidden="true"><use href="#sight"/></svg><b>自動</b><span class="service-line"><kbd aria-hidden="true">R</kbd><small id="drive-meter"></small></span>
+        </button>
+        <button id="blast" class="key dark service" aria-keyshortcuts="B" title="奥義 · B / 盤面を右クリック">
+          <svg aria-hidden="true"><use href="#bolt"/></svg><b>放電</b><span class="service-line"><kbd aria-hidden="true">B</kbd><small id="pressure"></small></span>
+        </button>
+        <aside id="coach" hidden aria-live="polite"><b id="lesson-title"></b><span id="lesson-tip"></span></aside>
+        <div id="lesson-ring" hidden></div>
+        <div id="plate">
+          <strong id="status"><span id="mode"></span><span id="progress"></span><span id="objective"></span></strong>
+          <span id="tip"></span>
+        </div>
+        <button class="key dark turn" id="less" aria-label="左に傾ける"><svg aria-hidden="true" class="reverse"><use href="#turn"/></svg></button>
+        <div id="aim" role="slider" tabindex="0" aria-label="照準を移動" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+          <div id="rail"><div id="aim-handle"></div></div>
+        </div>
+        <output id="angle" aria-label="角度" aria-live="off">0°</output>
+        <button class="key dark turn" id="more" aria-label="右に傾ける"><svg aria-hidden="true"><use href="#turn"/></svg></button>
+        <button class="key red" id="fire"><svg><use href="#token"/></svg><span>投入</span><small>長押し連射</small></button>
+        <section id="hand" aria-label="運命の手札">
+          <button id="deck" title="連携表 · 札と宝物の図鑑 · H">
+            <i class="picture"></i><b>連携表</b><span id="hand-count"></span>
+          </button>
+          <div id="fan"></div>
+          <div id="supply">
+            <button id="shop"><svg aria-hidden="true"><use href="#shopfront"/></svg>商店</button>
+            <button id="cast"><svg aria-hidden="true"><use href="#pointer"/></svg><span></span></button>
+            <span id="supply-tip"><span></span><svg aria-hidden="true" hidden><use href="#pointer"/></svg><span></span></span>
+          </div>
+        </section>
+      </div>
+      <div id="disk" role="status" hidden><i></i>保存不可</div>
+    </div>
+    <div id="finish" role="status" aria-live="polite" aria-atomic="true" hidden>
+      <div class="finish-mark">
+        <span class="finish-crown"><svg aria-hidden="true"><use href="#chrysanthemum"/></svg><b id="finish-title"></b><svg aria-hidden="true"><use href="#chrysanthemum"/></svg></span>
+        <svg class="finish-art" aria-label="FINISH!" role="img" viewBox="0 0 960 218">
+          <defs>
+            <linearGradient id="win-ribbon" x2="0" y2="1">
+              <stop stop-color="#ff9652"/><stop offset=".26" stop-color="#e33416"/><stop offset=".69" stop-color="#8d0a0b"/><stop offset="1" stop-color="#410d0c"/>
+            </linearGradient>
+            <linearGradient id="win-gold" x2=".03" y2="1">
+              <stop stop-color="#fffde0"/><stop offset=".2" stop-color="#fff5ae"/><stop offset=".48" stop-color="#ffc13d"/>
+              <stop offset=".49" stop-color="#e17f12"/><stop offset=".77" stop-color="#ffd655"/><stop offset="1" stop-color="#fffbd9"/>
+            </linearGradient>
+            <path id="win-wing" d="M192 55 8 34l31 36 106 20-101-6 31 31 77 9-73 5 26 24 88 11Z"/>
+            <path id="win-face" fill-rule="evenodd" d="M0 0H93V29H37V52H84V81H37V133H0Z
+              M106 0H143V133H106Z M159 0H194L232 70V0H266V133H231L193 63V133H159Z M282 0H319V133H282Z
+              M431 11 420 39Q376 17 371 36Q369 43 394 50Q440 64 434 99Q428 149 333 127L340 95Q393 116 396 96Q396 89 374 82Q327 69 334 32Q342-14 431 11Z
+              M448 0H485V49H519V0H556V133H519V81H485V133H448Z
+              M577 0H623L613 87H581Z M577 115A21 20 0 1 0 619 115A21 20 0 1 0 577 115Z"/>
+          </defs>
+          <g stroke-linejoin="round" stroke="#381607" stroke-width="8">
+            <g fill="url(#win-gold)"><use href="#win-wing"/><use href="#win-wing" transform="translate(960 0) scale(-1 1)"/></g>
+            <path d="M112 17Q480 45 848 17L797 103 834 199Q480 172 126 199L163 103Z" fill="url(#win-ribbon)" stroke="#ffd36a" stroke-width="5"/>
+            <g transform="translate(181 42) skewX(-12)" stroke="#371008">
+              <use href="#win-face" y="10" stroke-width="21"/><use href="#win-face" y="8" stroke="#b34412" stroke-width="12"/>
+              <use href="#win-face" fill="url(#win-gold)" stroke-width="11" paint-order="stroke"/>
+              <use href="#win-face" fill="none" stroke="#fff4c2" stroke-width="2"/>
+            </g>
+          </g>
+        </svg>
+        <span class="finish-tally"><b id="finish-total"></b><em id="finish-extra"></em></span>
+      </div>
+    </div>
+    <div id="shade" hidden>
+      <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title">
+        <h1 id="panel-title"></h1>
+        <div id="copy"></div>
+        <div id="actions"></div>
+      </section>
+    </div>
+  </div>
+  <button id="language" type="button" lang="zh-CN">简体中文</button>
+  <button id="mute" type="button" aria-label="消音" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor" d="M2 9h4l6-5v16l-6-5H2z"/>
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path class="waves" d="M15 9q3 3 0 6m3-9q6 6 0 12"/>
+        <path class="cross" d="m15 9 6 6m0-6-6 6"/>
+      </g>
+    </svg>
+  </button>
+  <canvas id="spectacle" aria-hidden="true"></canvas>
+  <input type="file" id="record-file" accept=".json,application/json" hidden>
+  <div id="loading" role="status">黄金機関</div>
+</main>
+<noscript>JavaScript を有効にしてください。请启用 JavaScript。</noscript>
+<script src="src/board.js"></script>
+<script src="src/alloy.js"></script>
+<script src="src/forge.js"></script>
+<script src="src/fate.js"></script>
+<script src="src/expedition.js"></script>
+<script src="src/guardian.js"></script>
+<script src="src/journey.js"></script>
+<script src="src/machine.js"></script>
+<script src="src/storage.js"></script>
+<script src="src/chinese.js"></script>
+<script src="src/language.js"></script>
+<script src="src/drawing.js"></script>
+<script src="src/treasures.js"></script>
+<script src="src/tray.js"></script>
+<script src="src/sculptures.js"></script>
+<script src="src/field.js"></script>
+<script src="src/spectacle.js"></script>
+<script src="src/daruma.js"></script>
+<script src="src/renderer.js"></script>
+<script src="assets/recordings.js"></script>
+<script src="src/score.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/hand.js"></script>
+<script src="src/guide.js"></script>
+<script src="src/roads.js"></script>
+<script src="src/monitor.js"></script>
+<script src="src/motion.js"></script>
+<script src="assets/voice.js"></script>
+<script src="src/tutorial.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
