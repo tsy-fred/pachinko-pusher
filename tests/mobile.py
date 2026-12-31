@@ -50,9 +50,21 @@ def touch(p):
             });
             if(rect('angle').bottom>rect('aim-handle').top+1) throw Error('thumb covers angle');
           }
-          for(const key of ['left','right','drive','blast','aim-handle','fire','home','pause-key','less','more','ask']) {
+          for(const key of ['left','right','blast','aim-handle','fire','home','pause-key','less','more','ask']) {
+            // #home is expected to be hidden during ordinary play; any other
+            // control in this list disappearing is a layout failure, not a
+            // reason to skip its hit test.
+            const el=document.getElementById(key);
+            if(key==='home'&&el.hidden) continue;
+            if(el.hidden||!el.getClientRects().length) throw Error(key+' unexpectedly hidden');
             const r=rect(key),target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
             if(!target?.closest('#'+(key==='aim-handle'?'aim':key))) throw Error(key+' covered by '+target?.id);
+          }
+          // The drive key moved into the pause menu; it appears only while
+          // the auto assistant is actually running.
+          if(!document.getElementById('drive').hidden) {
+            const r=rect('drive'),target=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+            if(!target?.closest('#drive')) throw Error('drive covered by '+target?.id);
           }
         }""")
     for w,h in [(390,844),(844,390)]:
@@ -132,7 +144,9 @@ def motion(p,grant):
     p.evaluate('shake(0,850);shake(-8.5,923)')
     p.keyboard.press('Escape')
     p.evaluate('shake(-8.5,940)')
-    p.tap('#home')
+    # 保存して戻る moved into the pause menu; the exit key is hidden in play.
+    p.tap('#pause-key')
+    p.locator('#actions button').last.tap()
     s=p.evaluate('JSON.parse(localStorage.getItem(GoldSave.KEY)).slots[0]')
     assert s['stats']['bumps']==1 and s['side']==(-1 if grant else 1)
     p.close()
@@ -158,11 +172,15 @@ def manual(p):
     resize(p,390,844)
     p.locator('.lessons button').filter(has_text='会心').tap()
     button=p.locator('.exercise button')
-    b=button.bounding_box()
     session=p.context.new_cdp_session(p)
-    finger=dict(x=b['x']+b['width']/2,y=b['y']+b['height']/2,id=1)
     for action in ('touchCancel','touchEnd'):
+        # Let the previous contact's cancel/layout settle before re-reading
+        # the real button centre. Keep the same strict assertions for both.
+        p.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        b=button.bounding_box()
+        finger=dict(x=b['x']+b['width']/2,y=b['y']+b['height']/2,id=1)
         session.send('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=[finger]))
+        p.wait_for_function("!!document.querySelector('.exercise .held')",polling='raf')
         # The blue window lasts only 19 frames. Poll on each frame so a
         # backoff interval cannot skip it when other browsers are running.
         if action=='touchEnd': p.wait_for_function("!!document.querySelector('.exercise .held.lit')",polling='raf')
@@ -175,16 +193,28 @@ def manual(p):
     p.keyboard.press('Escape')
     p.tap('#endless')
     p.tap('#language')
+    # #ask now opens the dimmed reading layer; each open advances the
+    # dynamic topic list, and the meter explain keys do the same.
     for topic in ['pressure','stroke','wallet','score','reserve','reels','forge','heat','special','chain','rhythm','pair']:
         p.tap('#ask')
-        expect(p.locator('#talk')).to_have_attribute('data-topic',topic)
-        inspect(p,'#talk')
-        assert p.locator('#talk').bounding_box()['y']+p.locator('#talk').bounding_box()['height'] < p.locator('#wallet').bounding_box()['y']
+        expect(p.locator('#daruma-help')).to_be_visible()
+        expect(p.locator('#daruma-help-text')).to_have_attribute('data-topic',topic)
+        # The bubble stays inside the viewport and clears the lit face.
+        inspect(p,'#daruma-bubble')
+        b=p.locator('#daruma-bubble').bounding_box()
+        f=p.locator('#daruma-rings ellipse').first.bounding_box()
+        assert b['y']>=f['y']+f['height'] or b['y']+b['height']<=f['y']
+        p.keyboard.press('Escape')
+        expect(p.locator('#daruma-help')).to_be_hidden()
     for key in ['score','wallet']:
-        p.tap('#'+key)
-        expect(p.locator('#talk')).to_have_attribute('data-topic',key)
+        p.locator('#'+key+' .explain').tap()
+        expect(p.locator('#daruma-help-text')).to_have_attribute('data-topic',key)
+        p.keyboard.press('Escape')
+        expect(p.locator('#daruma-help')).to_be_hidden()
+        inspect(p,'#'+key)
     p.tap('#pause-key')
-    p.locator('#actions button').nth(1).tap()
+    # Pause menu gained the auto-aim toggle at index 1; 玩法 is third.
+    p.locator('#actions button').nth(2).tap()
     p.locator('#actions button').nth(1).tap()
     expect(p.locator('[data-coin]')).to_have_count(p.evaluate('Object.keys(GoldForge.coins).length'))
     for i in range(3): p.locator('.chapters button').nth(i).tap()

@@ -5,7 +5,7 @@
   const $ = id=>document.getElementById(id);
   const save = new GoldSave.Save(), {data} = save;
   const config = data.settings;
-  const F=GoldForge, J=GoldJourney, A=GoldFate;
+  const F=GoldForge, J=GoldJourney, A=GoldFate, O=GoldOvertime;
   const paintHand=GoldHand.mount(readCard,quickCard,()=>{ visibleFrame=true; });
   let lesson=null;
   let automatic=false, resumeShot=false;
@@ -24,10 +24,11 @@
   function endFeed(id){
     const start=feeds.get(id);
     feeds.delete(id);
-    if(start!==undefined&&!demo&&!idle&&pendingSave&&machine.s.stats.shots>start+1&&
-      (!menu||tactical())) persist();
+    if(start!==undefined&&!demo&&!idle&&pendingSave&&machine.s.stats.shots>start+1&&!menu) persist();
   }
   let slowUntil=0,slowReady=0,towerUntil=0,urgentSave=false,finishAt=null;
+  let finishOffer=null,finishDecided=null,finishSkip=false;
+  let reading=null,readingTopic='',readingReturn=null,readingPointers=new Map(),readingClick=null,readingGrace=null;
   function slap(id,side){
     if(lesson&&(!lesson.striking||side!==1||charging.size)) return;
     if(!machine.s.locked) {
@@ -46,8 +47,7 @@
     if(held) visibleFrame=true;
     charging.delete(id);
   }
-  const isLive=()=> !idle && !menu && !suspended && finishAt===null && machine.s.status!=='clearing';
-  const tactical=()=>menu?.styleName==='reading-panel'||menu?.styleName==='draft';
+  const isLive=()=> !idle && !menu && !reading && !suspended && finishAt===null && machine.s.status!=='clearing';
   // Slow the machine while choosing. Keep the current shot input and
   // still sound like one uninterrupted phrase. Esc and background tabs mute.
   const playMusic=()=>!idle&&!suspended&&!frozen&&(!menu||
@@ -55,6 +55,7 @@
     (menu.styleName==='archive'&&menu.back===resume));
   const timeText=t=>Math.floor(t/3600)+'分'+String(Math.floor(t/60)%60).padStart(2,'0')+'秒';
   const write=GoldLanguage.write;
+  const rengekiPips=$('rengeki').querySelectorAll('.rengeki-pips i');
   const onScreen=el=>!el.disabled && !!el.getClientRects().length;
   const firstButton=()=>menu?$('actions').querySelector('button:enabled'):
     $('experience').classList.contains('first-visit')?$('experience'):$(save.latest?'continue':'endless');
@@ -67,6 +68,22 @@
     monitor.save(performance.now()-at);
     lastSave=machine?.s.t||0;
     pendingSave=urgentSave=false;
+  }
+  function bestKey(s) { return s.run?'floor:'+s.run.floor:s.level?'stage:'+s.level:null; }
+  function bestFor(s) {
+    if(s.run) return data.bests?.['floor:'+s.run.floor]||0;
+    if(s.level) return data.bests?.['stage:'+s.level]||0;
+    return data.best||0;
+  }
+  function noteBest(s) {
+    if(demo||!s) return;
+    if(s.run) {
+      const key='floor:'+s.run.floor,value=J.score(s),best=data.bests??={};
+      if(value>(best[key]||0)) best[key]=value;
+    } else if(s.level) {
+      const key='stage:'+s.level,best=data.bests??={};
+      if(s.earned>(best[key]||0)) best[key]=s.earned;
+    } else data.best=Math.max(data.best||0,s.earned);
   }
   function event(type,payload) {
     // Settlement still runs the exact machine. Do not play the whole tail
@@ -99,7 +116,8 @@
     document.querySelectorAll('.pressed').forEach(el=>el.classList.remove('pressed'));
   }
   function closeMenu() {
-    if(!tactical()) release();
+    if(reading) closeHelp(false);
+    release();
     menu=null;
     $('shade').hidden=true;
     $('hardware').inert=false;
@@ -112,7 +130,7 @@
     if(lesson&&styleName!=='reading-panel') audio.stopVoice();
     shake.clear();
     charging.clear();
-    if(!['reading-panel','draft'].includes(styleName)) release();
+    release();
     menu={back,styleName:styleName.split(' ')[0]};
     $('panel').className=styleName;
     $('hardware').inert=true;
@@ -263,12 +281,13 @@
     ],standby);
   }
   function recordFork() {
+    noteBest(machine.s);
     data.floors=Math.max(data.floors,machine.s.run.floor);
     persist();
   }
   function routes() {
     automatic=false;
-    GoldRoads(machine,{dialog,persist,exportRun,goHome,enter(){
+    GoldRoads(machine,{dialog,persist,exportRun,goHome,floorBest:floor=>data.bests?.['floor:'+floor]||0,enter(){
       frozen=false;
       closeMenu();
       paintStatus();
@@ -381,9 +400,10 @@
     return J.rooms[r.room][1]+' '+Math.min(need,r.done)+separator+need+(r.done>=need?' ✓':'');
   }
   function practiceResult(){
-    const s=machine.s,r=s.run;
-    dialog(s.status==='route'?'門番撃破':'稽古終了','<p>'+J.rooms[r.room][0]+'　回収 '+J.score(s)+' / '+J.target(r)+
-      '<br>'+objectiveText(r)+'</p>',[
+    const s=machine.s,r=s.run,score=J.score(s),gap=Math.max(0,J.target(r)-score);
+    dialog(s.status==='route'?'門番撃破':'稽古終了','<p>'+J.rooms[r.room][0]+'　回収 '+score+' / '+J.target(r)+
+      (gap?'　あと '+gap+' 枚':'　達成')+'<br>'+objectiveText(r)+
+      '</p><p class="minor">個人最高　記録対象外</p>',[
       ['再挑戦',()=>play(J.LEVEL,null,demo),'red'],['門番稽古',training],['台に戻る',standby,'green']
     ],standby);
   }
@@ -526,6 +546,7 @@
     write($('craft-meter'),choose?'選択可':F.canChoose(b)?'待機中':b.cards.length===6?'装着済':b.xp+' / '+F.ranks[b.cards.length]);
     drive.disabled=s.status!=='play';
     write(drive.querySelector('b'),canAuto?'全自動':'照準補助');
+    drive.hidden=!automatic;
     drive.classList.toggle('running',automatic);
     if(drive.getAttribute('aria-pressed')!==String(automatic)) drive.setAttribute('aria-pressed',String(automatic));
     write($('drive-meter'),automatic?(canAuto?'運転中':'追尾中'):'停止中');
@@ -567,6 +588,7 @@
   }
   function recordEnd() {
     const s=machine.s;
+    noteBest(s);
     save.finish(s.level);
     if(s.status==='clear') data.clears[s.level-1]=true;
     persist();
@@ -578,14 +600,38 @@
     if(!win) recordEnd();
     const choices=[];
     if(win&&s.level<3) choices.push(['次の勝負',()=>start(s.level+1),'green']);
-    choices.push(['再挑戦',()=>play(s.level),win?'dark':'red'],['台に戻る',standby]);
+    const retry=()=>{
+      if(s.run?.retry?.state&&s.run.retry.floor===s.run.floor) {
+        const snapshot=JSON.parse(JSON.stringify(s.run.retry.state));
+        snapshot.run.retry=JSON.parse(JSON.stringify(s.run.retry));
+        play(s.level,snapshot);
+        frozen=false;
+        visibleFrame=true;
+        return;
+      }
+      play(s.level);
+    };
+    choices.push(['再挑戦',retry,win?'dark':'red'],['台に戻る',standby]);
     const complete=win&&data.clears.every(Boolean);
+    const ot=s.overtime,best=bestFor(s);
+    const goal=s.run?J.target(s.run):s.level?GoldBoard.stageGoal(s):0;
+    const collected=s.run?J.score(s):s.earned,gap=goal?Math.max(0,goal-collected):0;
+    const overtimeText=ot?.result==='success'?'延長戦 成功　＋'+ot.bonus+' 枚':
+      ot?.result==='timeout'?'延長戦 時間切れ'+(ot.gap!==undefined?'　あと '+ot.gap+' 枚届かず':'')+'　加算なし':'';
+    const progress=s.run
+      ?'回収 '+collected+' / '+goal+(gap?'　あと '+gap+' 枚':'　達成')+'　'+objectiveText(s.run)
+      :s.level?'目標 '+goal+' 枚　'+(gap?'あと '+gap+' 枚':'達成')+'　回収 '+s.earned+' 枚'
+      :'回収 '+s.earned+' 枚　最高回収 '+best+' 枚';
+    const record=s.run?'自己最高 回収 '+best+' 枚':s.level?'自己最高 回収 '+best+' 枚':'';
     dialog(s.run?'第 '+s.run.floor+' 階　巡礼終了':complete?'全勝達成':win?'勝負達成':'遊戯終了',
-      (s.run?'<p>'+J.rooms[s.run.room][0]+'　'+(!GoldGuardian.timeLeft(s)?'時間切れ':'所持金切れ')+'<br>回収 '+J.score(s)+' / '+J.target(s.run)+
-        '　'+objectiveText(s.run)+
+      (s.run?'<p>'+J.rooms[s.run.room][0]+'　'+(!GoldGuardian.timeLeft(s)?'時間切れ':'所持金切れ')+'<br>'+progress+
         (J.challenge(s.run)?'<br>'+ (J.remaining(s.run)?'✗ ':'✓ ')+'会心打か札連携 '+(s.run.skill||0)+' / '+J.challenge(s.run)+
           (J.remaining(s.run)?'　会心打か札連携があと '+J.remaining(s.run)+' 回必要':''):'')+'</p>':'')+
       '<p>'+levels[s.level].name+'　回収総額</p><div class="result">'+s.earned+' 枚</div>'+
+      (!s.run?'<p class="minor">'+progress+'</p>':'')+
+      (record?'<p class="minor">'+record+'</p>':'')+
+      (s.run&&s.run.retry?.floor===s.run.floor&&!win?'<p class="minor">再挑戦は第 '+s.run.floor+' 階の入場時点から。この階で得た回収は失われます。</p>':'')+
+      (overtimeText?'<p class="minor">'+overtimeText+'</p>':'')+
       '<p class="minor">所持金推移　最高 '+(s.stats.peak??s.initial??100)+' 枚　残金 '+s.bank+' 枚</p>'+
       '<p>投入 '+s.stats.shots+'　没収 '+s.stats.lost+'　遊戯 '+timeText(s.t)+'</p>'+
       '<p class="minor">運命札 '+s.fate.used+' 枚　宝物 '+s.fate.items+' 個　金貨塔 '+s.fate.towers+' 基</p>'+
@@ -609,6 +655,7 @@
         '<p class="minor">路銀 ＋'+Math.min(5,s.run.gifts[0])*4+' 枚'+(s.run.gifts[1]?'　筆 装着':'')+
         s.run.charms.map(id=>'<br>'+J.charms[id].slice(0,2).join('　')).join('')+'</p>':''),[
         ['遊戯再開',resume,'red line'],
+        ...(lesson?[]:[['自動照準　'+(automatic?'切る':'入れる'),()=>{ resume(); toggleAuto(); },'option',automatic]]),
         ['遊び方',instructions],['設定',()=>settings()],
         ...(demo?[]:[['最初から',()=>restart(s.level,pause)]]),
         [demo?'体験終了':save.ok?'保存して戻る':'台に戻る',goHome,'green line']
@@ -644,6 +691,8 @@
         'マウスを重ねて確認。左クリックで使用、右クリックで捨てる。タップで詳細。1～5 で選択、Enter で使用。H で図鑑。')+'</p>'+
       '<p><b>過熱</b>　同じ場所で六連射すると鉛だけになる。移動か休止で冷却。改造三枚で制限解除。</p>'+
       '<p><b>台を叩く</b>　狙った側を押し、青く光る間に離すと会心打。一秒で溜めは最大。連打で一時休止。</p>'+
+      '<p><b>連撃</b>　会心打・札連携・福・鋳造輪・門番の命中を続けると連撃。三回で六秒間、回収1.5倍。成功を重ねると最大十秒まで延長。</p>'+
+      '<p><b>延長戦</b>　目標達成後、そのまま精算するか十二秒の延長戦へ。目標枚数に届けば追加報酬、届かなければ加算なし。既得の回収は保持。</p>'+
       '<p class="minor">'+(touch?'設定で振動検知を有効にすると、左右に軽く振って叩けます。':
         'A / D 移動　'+GoldHand.arrow(true)+' / '+GoldHand.arrow()+' 角度　Space 連射<br>Q / E 打撃　Esc 一時停止　M 保存して戻る')+'</p></section>',[
         ['戻る',instructions,'green']
@@ -776,7 +825,7 @@
       settings(4);
     },'option',config.fullAuto]);
     if(!demo) options.push(['記録の管理',records,'amber line']);
-    dialog('設定','<p>無限遊戯　最高回収 <b>'+data.best+' 枚</b></p>'+
+    dialog('設定','<p id="version" class="minor">'+versionText()+'</p><p>無限遊戯　最高回収 <b>'+data.best+' 枚</b></p>'+
       '<p class="minor">'+(save.ok?'このブラウザに自動保存':'保存不可・ページを閉じると失われます')+'</p>'+
       (motionState?'<p class="minor">'+motionState+'</p>':''),[...options,['戻る',leavePanel,'red line']],leavePanel,selected);
   }
@@ -923,6 +972,13 @@
       return;
     }
     if(finishAt!==null||machine.s.status==='clearing') {
+      const active=document.activeElement;
+      const choice=active instanceof HTMLElement?active.closest('#finish-choice'):null;
+      if(['Space','Enter'].includes(k)&&choice&&!e.repeat) {
+        e.preventDefault();
+        active.click();
+        return;
+      }
       if(['Space','Enter','Escape'].includes(k)) e.preventDefault();
       return;
     }
@@ -1013,8 +1069,11 @@
     if(side) machine.bump(side);
   }
   function background() {
+    if(!suspended&&finishOffer&&!finishDecided)
+      machine.s.choiceMs=Math.ceil(Math.min(CHOICE_MS,Math.max(0,finishAt+CHOICE_MS-performance.now())));
+    closeHelp(false);
     release();
-    if(!idle&&!demo&&(!menu||tactical())) persist();
+    if(!idle&&!demo&&!menu) persist();
     if(!idle) frozen=true;
     automatic=false;
     suspended=true;
@@ -1024,10 +1083,242 @@
   }
   function foreground() {
     if(document.hidden) return;
+    if(suspended&&finishOffer&&!finishDecided)
+      finishAt=performance.now()+(machine.s.choiceMs??CHOICE_MS)-CHOICE_MS;
     suspended=false;
     if(lesson&&!menu) {frozen=false;audio.unlock();}
     prev=performance.now();
     visibleFrame=true;
+  }
+  function versionText() {
+    const meta=document.querySelector('meta[name="application-version"]');
+    return meta?.content||'';
+  }
+  const HELP_NEXT='顔をもう一度で次へ　ほかで終了';
+  function helpGeometry() {
+    const v=display.view,s=machine.s;
+    const el=$('cabinet'),cw=parseFloat(el.style.width)||v.w,ch=parseFloat(el.style.height)||v.h;
+    const rect=$('scene').getBoundingClientRect(),sx=rect.width/cw,sy=rect.height/ch;
+    const point=(x,y)=>({x:rect.left+x*sx,y:rect.top+y*sy});
+    const ellipse=(x,y,rx,ry)=>({kind:'e',x:rect.left+x*sx,y:rect.top+y*sy,rx:rx*sx,ry:ry*sy});
+    const dom=(id,pad=6)=>{
+      const node=$(id);
+      if(!node||node.hidden||!node.getClientRects().length) return null;
+      const r=node.getBoundingClientRect();
+      if(r.width<1||r.height<1) return null;
+      return {kind:'r',x:r.left-pad,y:r.top-pad,w:r.width+pad*2,h:r.height+pad*2};
+    };
+    const crown=(x,y)=>{
+      if(v.mobile){ const k=1000/1536; return [x*k,y*k]; }
+      if(v.compact) return [x+(v.w-1536)/2,y];
+      return [x,y];
+    };
+    const game=(x,y)=>point(v.x+x*v.u,v.y+y*v.u);
+    const scale=v.mobile?1000/1536:1;
+    const faceC=crown(772,130);
+    const list=[ellipse(faceC[0],faceC[1],198*scale,138*scale)];
+    const add=item=>{ if(item) list.push(item); };
+    const topic=readingTopic;
+    if(topic==='wallet') add(dom('wallet'));
+    else if(topic==='score') add(dom('score'));
+    else if(topic==='pressure'||topic==='stroke'){
+      const c=crown(GoldRenderer.eyeX(topic),106);
+      add(ellipse(c[0],c[1],45*scale,45*scale));
+    } else if(topic==='reserve'){
+      if(!s.level){
+        if(v.mobile) add(ellipse(405,232,76,32));
+        else if(v.compact) add(ellipse(v.x/2,84,66,30));
+        else add(ellipse(108,267,86,30));
+      }
+    } else if(topic==='reels'){
+      if(GoldBoard.hasReels(s.level)) add(ellipse(v.x+480*v.u,v.y+154*v.rise*v.u,105*v.u,55*v.u));
+    } else if(topic==='heat'){
+      const c=game(s.aim,34*v.rise);
+      add(ellipse(c.x,c.y,88*v.u,74*v.u));
+    } else if(topic==='chain'){
+      add(ellipse(v.x+480*v.u,v.y+(v.shelf-32)*v.u,190*v.u,52*v.u));
+    } else if(topic==='rengeki'){
+      add(dom('rengeki')||ellipse(v.x+480*v.u,v.y+(v.shelf-32)*v.u,190*v.u,52*v.u));
+    } else if(topic==='pair'){
+      add(dom('fan')||dom('deck'));
+    } else if(topic==='rhythm'){
+      const l=dom('left'),r=dom('right');
+      if(l||r){ add(l); add(r); } else add(dom('playfield'));
+    } else if(topic==='forge') add(dom('forge-key')||dom('plate'));
+    else if(topic==='quota'||topic==='special'){
+      add(dom('progress')||dom('plate'));
+    } else if(topic==='lead'){
+      add(dom('forge-key')||dom('playfield'));
+    }
+    return {list,face:list[0],canvas:point};
+  }
+  function helpPath(item) {
+    if(item.kind==='e') {
+      const {x,y,rx,ry}=item;
+      return `M${x-rx} ${y}a${rx} ${ry} 0 1 0 ${rx*2} 0a${rx} ${ry} 0 1 0 ${-rx*2} 0Z`;
+    }
+    const x=item.x,y=item.y,w=item.w,h=item.h,r=Math.min(18,w/2,h/2);
+    return `M${x+r} ${y}H${x+w-r}Q${x+w} ${y} ${x+w} ${y+r}V${y+h-r}Q${x+w} ${y+h} ${x+w-r} ${y+h}H${x+r}Q${x} ${y+h} ${x} ${y+h-r}V${y+r}Q${x} ${y} ${x+r} ${y}Z`;
+  }
+  function helpOverlaps(a,b) {
+    return a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+  }
+  function positionHelp() {
+    if(!reading) return;
+    const W=innerWidth,H=innerHeight,g=helpGeometry();
+    reading.face=g.face;
+    const svg=$('daruma-shade');
+    svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+    svg.setAttribute('width',W);svg.setAttribute('height',H);
+    // An even-odd cutout nested inside the face would darken the selected eye.
+    const holes=(g.list.length===2&&['pressure','stroke'].includes(readingTopic)?g.list.slice(1):g.list).map(helpPath).join('');
+    $('daruma-curtain').setAttribute('d',`M0 0H${W}V${H}H0Z${holes}`);
+    const rings=[];
+    for(const item of g.list) {
+      if(item.kind==='e') rings.push(`<ellipse cx="${item.x}" cy="${item.y}" rx="${item.rx}" ry="${item.ry}" fill="none" stroke="#ffe9a0" stroke-width="3" vector-effect="non-scaling-stroke"/>`);
+      else { const r=Math.min(18,item.w/2,item.h/2); rings.push(`<rect x="${item.x}" y="${item.y}" width="${item.w}" height="${item.h}" rx="${r}" fill="none" stroke="#ffe9a0" stroke-width="3" vector-effect="non-scaling-stroke"/>`); }
+    }
+    $('daruma-rings').innerHTML=rings.join('');
+    const bubble=$('daruma-bubble'),text=$('daruma-help-text');
+    write(text,reading.line);
+    write($('daruma-help-next'),HELP_NEXT);
+    bubble.style.left='0px';bubble.style.top='0px';
+    const bw=bubble.offsetWidth,bh=bubble.offsetHeight;
+    const avoid=g.list.map(item=>item.kind==='e'?{left:item.x-item.rx,top:item.y-item.ry,right:item.x+item.rx,bottom:item.y+item.ry}:{left:item.x,top:item.y,right:item.x+item.w,bottom:item.y+item.h});
+    for(const id of ['mute','language']) {
+      const n=$(id); if(n&&n.getClientRects().length) avoid.push(n.getBoundingClientRect());
+    }
+    const face=g.face,fr={left:face.x-face.rx,top:face.y-face.ry,right:face.x+face.rx,bottom:face.y+face.ry};
+    const maxW=Math.max(140,Math.min(W-24,(display.view.mobile?360:520)));
+    bubble.style.maxWidth=maxW+'px';
+    const placedW=Math.min(bw,maxW),placedH=bubble.offsetHeight;
+    const candidates=[];
+    const centerX=Math.max(12,Math.min(W-placedW-12,(W-placedW)/2));
+    candidates.push({left:centerX,top:fr.bottom+10});
+    candidates.push({left:centerX,top:Math.min(H-placedH-12,Math.max(12,fr.bottom+6))});
+    if(display.view.mobile){
+      const glass=parseFloat($('playfield').style.top)||444;
+      const glassTop=$('playfield').getBoundingClientRect().top;
+      candidates.push({left:centerX,top:Math.max(12,glassTop+placedH*0.5)});
+      candidates.push({left:centerX,top:Math.max(12,glassTop+placedH*1.6)});
+    }
+    candidates.push({left:centerX,top:Math.max(12,H-placedH-12)});
+    let pick=candidates.find(c=>{
+      const r={left:c.left,top:c.top,right:c.left+placedW,bottom:c.top+placedH};
+      return r.left>=0&&r.right<=W&&r.top>=0&&r.bottom<=H&&!avoid.some(a=>helpOverlaps(r,a));
+    })||candidates[0];
+    bubble.style.left=pick.left+'px';bubble.style.top=pick.top+'px';
+  }
+  function helpLine(res) {
+    reading.line=res.line;
+    readingTopic=res.key;
+    const text=$('daruma-help-text');
+    text.dataset.topic=res.key;
+    write(text,res.line);
+    write($('daruma-help-next'),HELP_NEXT);
+    positionHelp();
+  }
+  function openHelp(topic=null) {
+    if(idle||reading) return;
+    release();
+    readingReturn=document.activeElement instanceof HTMLElement?document.activeElement:null;
+    reading={line:''};readingPointers.clear();readingClick=null;clearTimeout(readingGrace);readingGrace=null;
+    $('cabinet').inert=true;
+    $('hardware').inert=true;
+    $('daruma-help').hidden=false;
+    const res=display.barker.ask(machine.s,topic||undefined);
+    helpLine(res);
+    $('daruma-help').focus({preventScroll:true});
+    visibleFrame=true;
+  }
+  function advanceHelp() {
+    if(!reading) return;
+    helpLine(display.barker.next(machine.s));
+    visibleFrame=true;
+  }
+  function closeHelp(restore=true) {
+    if(!reading) return;
+    reading=null;readingPointers.clear();readingClick=null;clearTimeout(readingGrace);readingGrace=null;
+    display.barker.dismissHelp();
+    $('talk').hidden=true;
+    $('daruma-help').hidden=true;
+    $('daruma-curtain').setAttribute('d','');
+    $('daruma-rings').replaceChildren();
+    $('cabinet').inert=false;
+    $('hardware').inert=!!menu;
+    const back=readingReturn;readingReturn=null;
+    if(restore&&back&&back.isConnected&&back.getClientRects().length) back.focus({preventScroll:true});
+    else if(document.activeElement===$('daruma-help')) document.activeElement.blur();
+    prev=performance.now();
+    visibleFrame=true;
+  }
+  function faceHit(x,y) {
+    const f=reading?.face||helpGeometry().face;
+    const dx=(x-f.x)/(f.rx||1),dy=(y-f.y)/(f.ry||1);
+    return dx*dx+dy*dy<=1;
+  }
+  function bindHelp() {
+    const help=$('daruma-help');
+    const stop=e=>{ if(!reading) return; e.stopPropagation(); if(e.cancelable) e.preventDefault(); };
+    // Each contact owns its gesture. The layer only closes on a complete,
+    // undragged click after every pointer has lifted: drags cancel, a
+    // multi-finger session never falls through to the machine, and lifting
+    // one finger of two must not act.
+    help.addEventListener('pointerdown',e=>{
+      if(!reading) return;
+      e.stopPropagation();
+      readingPointers.set(e.pointerId,{x:e.clientX,y:e.clientY,moved:false});
+      readingClick=null;
+      try{help.setPointerCapture(e.pointerId);}catch{}
+    },true);
+    help.addEventListener('pointermove',e=>{
+      if(!reading) return;
+      e.stopPropagation();
+      const g=readingPointers.get(e.pointerId);
+      if(g&&Math.hypot(e.clientX-g.x,e.clientY-g.y)>10) g.moved=true;
+    },true);
+    const end=e=>{
+      if(!reading) return;
+      e.stopPropagation();
+      if(e.cancelable) e.preventDefault();
+      const g=readingPointers.get(e.pointerId);
+      readingPointers.delete(e.pointerId);
+      if(readingPointers.size>0) return;
+      // Capture loss trails the pointerup: a settled click must survive it.
+      if(e.type==='lostpointercapture') return;
+      if(e.type!=='pointerup'||!g) { readingClick=null; return; }
+      if(g.moved) { readingClick=null; return; }
+      readingClick=faceHit(e.clientX,e.clientY)?'next':'close';
+      // A multi-finger session never synthesizes the click. The layer stays
+      // on top for a short grace so nothing can fall through, then closes.
+      clearTimeout(readingGrace);
+      readingGrace=setTimeout(()=>{ if(reading&&readingClick) closeHelp(); },80);
+    };
+    for(const type of ['pointerup','pointercancel','lostpointercapture']) help.addEventListener(type,end,true);
+    help.addEventListener('click',e=>{
+      if(!reading) return;
+      e.preventDefault();e.stopPropagation();
+      clearTimeout(readingGrace);readingGrace=null;
+      const action=readingClick;readingClick=null;
+      if(action==='next') advanceHelp();
+      else if(action==='close') closeHelp();
+    },true);
+    help.addEventListener('wheel',stop,{capture:true,passive:false});
+    help.addEventListener('contextmenu',stop,true);
+    help.addEventListener('dblclick',stop,true);
+    window.addEventListener('keydown',e=>{
+      if(!reading) return;
+      e.preventDefault();e.stopImmediatePropagation();
+      if(e.repeat) return;
+      if(e.code==='Escape') closeHelp();
+      else if(['Space','Enter','NumpadEnter'].includes(e.code)) advanceHelp();
+      else if(e.code==='Tab') $('daruma-help').focus({preventScroll:true});
+    },true);
+    window.addEventListener('keyup',e=>{
+      if(!reading) return;
+      e.preventDefault();e.stopImmediatePropagation();
+    },true);
+    window.addEventListener('resize',()=>{ if(reading) positionHelp(); });
   }
   function bind() {
     const mute=$('mute');
@@ -1050,6 +1341,7 @@
       display.level=-1;
       visibleFrame=true;
     };
+    bindHelp();
     $('endless').onclick=()=>start(0);
     $('campaign').onclick=selectStage;
     $('record-file').onchange=readRun;
@@ -1059,8 +1351,7 @@
     $('nose').onclick=()=>play(0,null,'fever');
     for(const key of document.querySelectorAll('.explain')) key.onclick=()=>{
       if(!isLive()) return;
-      display.barker.ask(machine.s,key.dataset.hint);
-      visibleFrame=true;
+      openHelp(key.dataset.hint||null);
     };
     $('experience').onclick=trials;
     $('forge-key').onclick=workshop;
@@ -1078,6 +1369,8 @@
     $('hardware').addEventListener('pointerover',enterControl);
     $('pause-key').onclick=pause;
     $('home').onclick=goHome;
+    $('finish-settle').onclick=settleFinish;
+    $('finish-extend').onclick=extendFinish;
     for (const id of ['playfield','fire','left','right','less','more','aim']) bindPointer(id);
     document.addEventListener('keydown',keyboard);
     document.addEventListener('keyup',e=>{
@@ -1119,12 +1412,14 @@
     el.classList.toggle('wide',str.length>5);
   }
   function paintStatus() {
-    const s=machine.s;
+    const s=machine.s,ot=O.active(s)?s.overtime:null;
+    $('home').hidden=!(lesson||demo);
     meter('balance',idle?INITIAL:s.bank);
     meter('earned',idle?data.best:s.run?J.score(s):s.earned);
     $('balance').classList.toggle('low',!idle&&s.bank<=10);
     $('balance').classList.toggle('paid',!idle&&s.t<flash);
-    if(idle) return;
+    const badge=$('rengeki');
+    if(idle) { badge.hidden=true; return; }
     $('cabinet').classList.toggle('reduced',display.reduced);
     display.preview=paintHand(s,menu?.styleName==='reading-panel'?menu.card:undefined,isLive());
     const mobile=display.view.mobile;
@@ -1133,7 +1428,9 @@
     paintBuild(s);
     const load=['無限遊戯','高負荷','高速運転'][F.load(s)];
     const special='特殊貨 '+s.build.collected;
-    const [mode,progress,objective]=s.run?
+    const [mode,progress,objective]=ot?
+      ['延長戦','残り '+Math.ceil((ot.until-s.t)/60)+'秒','あと '+Math.max(0,ot.target-(s.run?J.score(s):s.earned))+' 枚 → ＋'+ot.bonus+' 枚']:
+      s.run?
       [s.run.floor+'階','回収 '+J.score(s)+'/'+J.target(s.run),objectiveText(s.run,'/')]:
       demo==='forge'?['全自動試演','残り '+Math.ceil(45-s.t/60)+' 秒','']:
       demo?['大当り体験','記録対象外','']:
@@ -1169,13 +1466,24 @@
     if(s.run?.room===9&&!b.open&&s.run.done>=J.need(s.run)) tip='蛇頭達成　回収はあと '+Math.max(0,J.target(s.run)-J.score(s))+' 枚';
     if(!GoldGuardian.timeLeft(s)) tip='時間切れ　最後の精算中';
     if(s.status==='vault') tip='宝物庫　残り '+Math.ceil((s.run.until-s.t)/60)+' 秒　打撃で回収 ＋'+(s.earned-s.run.entry);
+    if(ot) tip='延長戦　残り '+Math.ceil((ot.until-s.t)/60)+' 秒　あと '+Math.max(0,ot.target-(s.run?J.score(s):s.earned))+' 枚で ＋'+ot.bonus+' 枚';
     if(frozen) tip=s.run?J.rooms[s.run.room][2]:mobile||display.view.compact?'操作すると再開します':'キー操作・クリックで再開';
-    if(finishAt!==null) tip='目標達成';
+    if(finishAt!==null) tip=s.overtime?.result==='timeout'?'延長戦 時間切れ':s.overtime?.result==='success'?'延長戦 成功':'目標達成';
     write($('mode'),mode);
     write($('progress'),progress);
     write($('objective'),objective);
     $('objective').hidden=!objective;
     write($('tip'),tip);
+    const ren=F.rengeki(s),showRen=!demo&&s.status==='play'&&(ren.count>0||ren.burst>0);
+    badge.hidden=!showRen;
+    if(showRen) {
+      badge.classList.toggle('burst',ren.burst>0);
+      badge.classList.toggle('soon',ren.burst<=0&&ren.count>0&&ren.count<ren.threshold);
+      write($('rengeki-count'),'連撃 '+ren.count+' / '+ren.threshold);
+      const sec=Math.ceil((ren.burst>0?ren.burst:ren.until)/60);
+      write($('rengeki-time'),ren.burst>0?'発動 ×1.5　残り '+sec+' 秒':'あと '+sec+' 秒');
+      rengekiPips.forEach((pip,i)=>pip.classList.toggle('lit',i<Math.min(ren.threshold,ren.count)));
+    }
     write($('angle'),(s.angle>=.5?'+':'')+Math.round(s.angle)+'°');
     if(mobile||display.view.compact) {
       const pos=(s.aim-50)/(W-100);
@@ -1191,6 +1499,8 @@
     for(const side of ['left','right']) {
       const el=$(side),lit=strike===(side==='left'?1:-1);
       el.classList.toggle('precise',lit);
+      const soon=!lit&&!s.locked&&s.t-s.lastBump>=10&&strike===0&&!menu&&s.status==='play'&&s.phase>=.22&&s.phase<.34&&Math.sign(W/2-s.aim)===(side==='left'?1:-1);
+      el.classList.toggle('soon',soon);
       el.classList.toggle('overheat',!!s.locked);
       const remaining=Math.ceil(s.locked/60);
       const cooldown=s.locked?s.locked/GoldMachine.LOCK:Math.max(0,1-(s.t-s.lastBump)/10);
@@ -1211,12 +1521,51 @@
   // a card, a key release, or a hit while the draft is open. The banner
   // lives only in the view. A save can resume the deterministic clearing
   // checkpoint, or the completed fork, never a second copy of the payout.
+  const CHOICE_MS=10000;
+  function countdown(s,ms) {
+    write($('finish-clock'),Math.ceil(ms/1000)+(s.run?' 秒後に道選び':' 秒後に自動精算'));
+  }
+  function showFinishChoice(s,offer) {
+    const choice=$('finish-choice');
+    if(!offer) { choice.hidden=true; return; }
+    write($('finish-reward'),'延長戦 '+offer.seconds+' 秒　あと '+offer.remaining+' 枚で ＋'+offer.bonus+' 枚');
+    write($('finish-settle'),'このまま精算');
+    write($('finish-extend'),s.bank<1?'所持金なし':'延長戦に挑む');
+    $('finish-settle').disabled=false;
+    $('finish-extend').disabled=s.bank<1;
+    choice.hidden=false;
+  }
+  function settleFinish() {
+    if(finishAt===null||machine.s.status!=='clearing'||finishDecided) return;
+    finishDecided='settle';finishSkip=true;visibleFrame=true;
+  }
+  function extendFinish() {
+    if(finishAt===null||machine.s.status!=='clearing'||finishDecided||!finishOffer) return;
+    if(suspended||machine.s.bank<1||performance.now()>=finishAt+CHOICE_MS) return;
+    const old=finishAt;
+    finishAt=null;
+    if(!O.enter(machine)) { finishAt=old; return; }
+    delete machine.s.choiceMs;
+    $('finish-choice').hidden=true;
+    $('finish').hidden=true;
+    $('hardware').inert=false;
+    finishOffer=null;finishDecided=null;finishSkip=false;
+    clock=machine.s.t*STEP;
+    delta=0;slowUntil=0;
+    release();
+    automatic=frozen=false;
+    if(!demo) persist();
+    paintStatus();
+    visibleFrame=true;
+  }
   function finishFrame(now) {
     const s=machine.s,banner=$('finish');
     const tally=()=>{
       const collected=s.run?J.score(s):s.earned,goal=s.run?J.target(s.run):GoldBoard.stageGoal(s);
+      const overtimeText=s.overtime?.result==='success'?'延長戦 成功　＋'+s.overtime.bonus+' 枚':
+        s.overtime?.result==='timeout'?'延長戦 時間切れ'+(s.overtime.gap!==undefined?'　あと '+s.overtime.gap+' 枚届かず':'')+'　加算なし':'';
       write($('finish-total'),'回収 '+collected+' / '+goal);
-      write($('finish-extra'),collected>goal?'うち超過 '+(collected-goal)+' 枚':'');
+      write($('finish-extra'),overtimeText||(collected>goal?'うち超過 '+(collected-goal)+' 枚':''));
       paintStatus();
     };
     prev=now;
@@ -1226,28 +1575,46 @@
       automatic=frozen=false;
       delta=slowUntil=0;
       finishAt=now;
+      finishDecided=null;finishSkip=false;
+      finishOffer=!demo&&s.status==='clearing'?O.offer(s):null;
+      if(finishOffer) {
+        const ms=Number.isFinite(s.choiceMs)?Math.max(0,Math.min(CHOICE_MS,s.choiceMs)):CHOICE_MS;
+        finishAt=now+ms-CHOICE_MS;
+        countdown(s,ms);
+      }
       $('hardware').inert=true;
       display.show.reset();
       display.effects=[];
       display.falls=[];
       audio.sfx('floor');
-      write($('finish-title'),s.run?'第 '+s.run.floor+' 階　踏破':'目標達成');
+      write($('finish-title'),s.overtime?.result==='timeout'?'延長戦 時間切れ':s.overtime?.result==='success'?'延長戦 成功':s.run?'第 '+s.run.floor+' 階　踏破':'目標達成');
+      showFinishChoice(s,finishOffer);
       tally();
       banner.hidden=false;
       if(!demo) persist();
       visibleFrame=true;
     } else if(s.status==='clearing') {
-      // Spend a bounded portion of this frame on unrendered physics. Even
-      // jackpot and rain drops keep their original order, multipliers and RNG.
-      const deadline=performance.now()+6;
-      do { machine.settleWin(); } while(s.status==='clearing'&&performance.now()<deadline);
-      if(s.status!=='clearing') {
-        if(!demo) {
-          if(s.status==='route') recordFork();
-          else recordEnd();
+      const hasResult=!!s.overtime?.result;
+      if(finishOffer&&!finishDecided) {
+        const left=Math.max(0,finishAt+CHOICE_MS-now);
+        countdown(s,left);
+        if(!left) finishDecided='settle';
+      }
+      const ready=finishOffer?finishDecided:(hasResult?now-finishAt>=1200:true);
+      if(ready) {
+        delete s.choiceMs;
+        // Spend a bounded portion of this frame on unrendered physics. Even
+        // jackpot and rain drops keep their original order, multipliers and RNG.
+        const deadline=performance.now()+6;
+        do { machine.settleWin(); } while(s.status==='clearing'&&performance.now()<deadline);
+        if(s.status!=='clearing') {
+          if(!demo) {
+            if(s.status==='route') recordFork();
+            else recordEnd();
+          }
+          tally();
+          visibleFrame=true;
         }
-        tally();
-        visibleFrame=true;
       }
     }
     if(visibleFrame) {
@@ -1255,9 +1622,11 @@
       $('talk').hidden=true;
       visibleFrame=false;
     }
-    if(s.status==='clearing'||now-finishAt<980) return;
+    const hold=finishOffer?CHOICE_MS:s.overtime?.result?1200:980;
+    if(s.status==='clearing'||now-finishAt<(finishSkip?0:hold)) return;
     banner.hidden=true;
-    finishAt=null;
+    $('finish-choice').hidden=true;
+    finishAt=null;finishOffer=null;finishDecided=null;finishSkip=false;
     clock=s.t*STEP;
     if(demo?.room) practiceResult();
     else if(s.status==='route') routes();
@@ -1265,27 +1634,28 @@
   }
   function frame(now) {
     requestAnimationFrame(frame);
+    if(reading) { prev=now; if(visibleFrame&&display){ display.draw(machine.s,machine.s.t*STEP,0); visibleFrame=false; } return; }
     if(!suspended&&!idle&&(finishAt!==null||machine.s.status==='clearing')) { finishFrame(now);return; }
     menu?.exercise?.step(now);
-    if(suspended || ((menu&&!tactical()||frozen)&&!visibleFrame)) { prev=now; return; }
+    if(suspended || ((menu||frozen)&&!visibleFrame)) { prev=now; return; }
     // Keep the idle dial moving at 30 Hz. On a high-refresh display render
     // only when there is a new 60 Hz mechanical state to show.
     if(idle && !visibleFrame && now-prev<32) return;
     const elapsed=Math.max(0,Math.min(.2,(now-prev)/1000));
     prev=now;
-    let dt=frozen?0:tactical()?elapsed*.35:menu?0:elapsed;
+    let dt=frozen?0:menu?0:elapsed;
     if(idle) {
       const s=machine.s;
       if(!display.reduced) clock+=dt;
       s.phase=(clock/3.1)%1;
       s.face=8+70*(.5-.5*Math.cos(s.phase*Math.PI*2));
-    } else if((!menu||tactical())&&!frozen) {
-      if(!menu&&!display.reduced&&machine.s.t<slowUntil) dt*=.45;
+    } else if(!menu&&!frozen) {
+      if(!display.reduced&&machine.s.t<slowUntil) dt*=.45;
       if(lesson?.striking&&charging.size&&GoldMachine.strikeSide(machine.s)===1) dt*=.15;
       delta+=dt;
       if(delta+.00025<STEP && !visibleFrame) return;
       dt=0;
-      while(delta+.00025>=STEP&&(!menu||tactical())) {
+      while(delta+.00025>=STEP&&!menu) {
         control();
         if(machine.s.status==='clearing') { finishFrame(now);return; }
         const before=monitor.start();
@@ -1295,22 +1665,6 @@
         dt+=STEP;
         const s=machine.s;
         if(s.status==='clearing') { finishFrame(now);return; }
-        if(lesson&&menu?.styleName==='reading-panel'&&menu.card!==lesson.card) resume();
-        if(menu?.styleName==='reading-panel') {
-          const disabled=!!A.blocked(s,menu.card);
-          $('actions').firstElementChild.disabled=disabled;
-          const preview=GoldHand.focus(menu.card,s);
-          if(preview!==menu.preview) {
-            $('copy').innerHTML=menu.preview=preview;
-            GoldLanguage.translate($('copy'));
-          }
-        }
-        if(menu?.exchange) {
-          const can=F.canRedraw(s);
-          menu.exchange.disabled=!can;
-          menu.exchange.className='key '+(can?'amber':'dark');
-          write(menu.exchange,s.build.redrawn?'交換済み':can?'一灯で交換':'片灯で交換');
-        }
         if(lesson?.tick()){graduate();break;}
         if(demo?.room&&['route','over'].includes(s.status)){practiceResult();break;}
         if(s.status==='route') { persist();routes();break; }
@@ -1318,7 +1672,7 @@
         if(demo&&!lesson&&!demo.room&&s.t>=(demo==='forge'?45*60:FEVER+ROLL)) { standby(); break; }
       }
       clock=machine.s.t*STEP;
-      if(!idle&&!demo&&(!menu||tactical())&&(urgentSave||machine.s.t-lastSave>=(pendingSave?30:75))) persist();
+      if(!idle&&!demo&&!menu&&(urgentSave||machine.s.t-lastSave>=(pendingSave?30:75))) persist();
     }
     if(!idle||visibleFrame) paintStatus();
     audio.update(machine.s,playMusic(),!!lesson);

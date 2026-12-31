@@ -15,6 +15,7 @@
       reels:b.festival?'前夜祭！特殊貨の回収が倍じゃ。':'絵柄の上は '+b.lights+'/6　あと '+(6-b.lights)+' 灯で特殊貨が倍じゃ！',
       heat:'砲口の六目盛は熱じゃ。狙いをずらせ！',
       chain:'連は続けて回収した数。右はその合計額じゃ。',
+      rengeki:'三つの技を続けて当てると連撃。六秒間、回収1.5倍じゃ！',
       rhythm:'狙った側の打撃ボタンが青く光ったら離せ！',
       pair:'連携表で同じ段の左から右へ。六秒以内じゃ！',
       special:'特殊貨の数字は手前に落とした枚数じゃ。',
@@ -26,6 +27,10 @@
   function create() {
     let voice=null,index=0,strikeAt=-1;
     const seen=new Set();
+    const listFor=s=>['pressure','stroke','wallet','score',...(!s.level?['reserve']:[]),
+      ...(root.GoldBoard.hasReels(s.level)?['reels']:[]),...(s.build.cards.length<6?['forge']:[]),
+      ...(s.build.cards.length<3?['heat']:[]),s.run?'quota':'special','chain',
+      ...(F.rengeki(s).count>0||F.rengeki(s).burst>0?['rengeki']:[]),'rhythm','pair'];
     function say(s,line,mood,priority=1,duration=143,topic='') {
       if(voice&&priority<6) {
         if(voice.line===line&&voice.until+170>s.t) return;
@@ -35,11 +40,18 @@
       if(topic) seen.add(topic);
     }
     function ask(s,topic) {
-      const list=['pressure','stroke','wallet','score',...(!s.level?['reserve']:[]),
-        ...(root.GoldBoard.hasReels(s.level)?['reels']:[]),...(s.build.cards.length<6?['forge']:[]),
-        ...(s.build.cards.length<3?['heat']:[]),s.run?'quota':'special','chain','rhythm','pair'];
+      const list=listFor(s);
       const key=topic||list[index++%list.length];
-      say(s,hints(s)[key],null,6,260,key);
+      const line=hints(s)[key];
+      say(s,line,null,6,260,key);
+      return {key,line};
+    }
+    function next(s) {
+      const list=listFor(s),cur=voice?.topic,i=list.indexOf(cur);
+      const key=list[i<0?index++%list.length:(i+1)%list.length];
+      const line=hints(s)[key];
+      say(s,line,null,6,260,key);
+      return {key,line};
     }
     function coachStrike(s,side) {
       if(s.aim===480) say(s,'中央では光らん。まず左右どちらかを狙え！',null,4,170,'center');
@@ -129,7 +141,10 @@
         else bark('次は '+root.GoldJourney.rooms[s.run.room][0]+' だ','wink',3);
       }
     }
-    return {ask,event,read,coachStrike};
+    function dismissHelp() {
+      if(voice?.priority===6) voice=null;
+    }
+    return {ask,next,event,read,coachStrike,dismissHelp};
   }
   root.GoldDaruma={create};
 })(globalThis);

@@ -9,7 +9,14 @@
     const J=root.GoldJourney;
     return Math.min(3,1+Math.floor(3*Math.max(r.done/J.need(r),J.score(s)/J.target(r))));
   };
-  const timeLeft=s=>s.run?.room===10&&s.run.guard?Math.max(0,s.run.guard.start+2700-s.t):Infinity;
+  const timeLeft=s=>{
+    const r=s.run;
+    if(r?.room!==10||!r.guard) return Infinity;
+    // Overtime owns its own deadline after the base win is locked. It must
+    // not inherit the expired guardian timer, or the last paid shots stop.
+    if(s.overtime?.active) return Math.max(0,s.overtime.until-s.t);
+    return Math.max(0,r.guard.start+2700-s.t);
+  };
   function enter(m){
     const s=m.s,r=s.run;
     r.guard={start:s.t,phase:1,safe:0,stolen:0,bolts:0,last:0};
@@ -101,7 +108,7 @@
     // A finite supply prevents an unattended machine farming endless income.
     const age=s.t-g.start;
     if(r.room===10&&age>0&&age<2700&&age%900===0) A.drop(m,'tower',s.aim,true);
-    if(r.room===10&&age===2700) m.emit('deadline');
+    if(r.room===10&&age===2700&&!s.overtime?.active) m.emit('deadline');
   }
   function hint(s){
     const r=s.run,g=r.guard;

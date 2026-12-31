@@ -19,7 +19,7 @@ def fixture(p,floor=0,setup='',level=4):
     p.evaluate("""([floor,level])=>{
       const save=new GoldSave.Save(),m=new GoldMachine.Machine({level,seed:3309}),s=m.s;
       if(floor){
-        s.run.floor=floor;s.run.done=GoldJourney.need(s.run);
+        s.run.floor=floor;GoldJourney.capture(s);s.run.done=GoldJourney.need(s.run);
         m.credit(GoldJourney.target(s.run),0,null);
         for(let i=0;i<1000&&s.status!=='route';i++)m.tick();
       }
@@ -91,7 +91,9 @@ with sync_playwright() as pw:
     for kind,x in [('touchStart',.25),('touchMove',.8),('touchEnd',None)]:
         session.send('Input.dispatchTouchEvent',dict(type=kind,touchPoints=[] if x is None else [
             dict(x=field['x']+x*field['width'],y=field['y']+40,id=1)]))
-    p.tap('#home')
+    # 保存して戻る lives in the pause menu now; #home stays hidden in play.
+    p.tap('#pause-key')
+    p.locator('#actions button').last.tap()
     saved=p.evaluate('JSON.parse(localStorage.getItem(GoldSave.KEY)).slots[0]')
     assert saved['aim']>700 and saved['stats']['shots']==0
     p.close()
@@ -152,6 +154,9 @@ with sync_playwright() as pw:
     assert state(p)['fate']['rain'][0]['left']==4
     fixture(p,0,"m.aim(240);m.fire();")
     p.keyboard.press('a')
+    # The workshop menu pauses physics now, so the coin must land and light
+    # the moon while the game is still live, before 改造 opens.
+    p.wait_for_function("JSON.parse(localStorage.getItem(GoldSave.KEY)).slots[4].build.marks===1")
     p.keyboard.press('c')
     expect(button(p,'一灯で交換')).to_be_enabled()
     p.keyboard.press('Escape')
@@ -195,7 +200,10 @@ with sync_playwright() as pw:
         button(q,'宝物庫').click()
         button(q,'無料').click()
         q.wait_for_timeout(700)
-        q.click('#home')
+        # The exit key is hidden in play; save-and-return lives in the pause
+        # menu on both desktop and touch pages.
+        q.click('#pause-key')
+        q.locator('#actions button').last.click()
         saved=state(q)
         assert saved['status']=='vault' and saved['run']['until']>saved['t']
         q.reload();q.click('#continue')
@@ -214,7 +222,7 @@ with sync_playwright() as pw:
         p.keyboard.press('Space')
         p.wait_for_timeout(600)
         assert state(p)['run']['floor']==floor
-    fixture(p,0,"""s.run.elite=true;s.run.done=1;m.credit(GoldJourney.target(s.run),0,null);
+    fixture(p,0,"""s.run.elite=true;GoldJourney.capture(s);s.run.done=1;m.credit(GoldJourney.target(s.run),0,null);
       s.stats.shots+=s.bank;s.bank=0;""")
     p.keyboard.press('a')
     expect(p.locator('#copy')).to_contain_text('会心打か札連携 0 / 1')

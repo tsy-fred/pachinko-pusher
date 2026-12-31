@@ -115,6 +115,7 @@
     return true;
   }
   const LIMIT=320, PRECHARGE=296;
+  const RENGEKI={window:480,threshold:3,burst:360,extend:90,cap:600,mult:1.5};
   const ready=b=>canBlast(b)&&b.pressure>=LIMIT&&!b.wave;
   const activeCoin=k=>!['heavy','gold','lead'].includes(k);
   const timeLeft=s=>Math.max(0,s.build.open-s.t);
@@ -163,7 +164,7 @@
       if(c.paid&&c.origin===undefined) c.origin=c.x;
     }
   }
-  function valid(b) {
+  function valid(b, time) {
     if(b===undefined) return true; // v1
     if(!b || !Array.isArray(b.cards) || !Array.isArray(b.offer) || b.cards.length>ranks.length) return false;
     const ids=[...b.cards,...b.offer];
@@ -179,6 +180,30 @@
     if(b.lastSeal!==undefined && ![1,2].includes(b.lastSeal)) return false;
     if(b.solo!==undefined && (!swinging(b)||!Number.isSafeInteger(b.solo)||b.solo<1)) return false;
     if(b.glide && (![b.glide.t,b.glide.offset].every(Number.isFinite)||Math.abs(b.glide.offset)>60)) return false;
+    if(b.rengeki!==undefined) {
+      const r=b.rengeki;
+      if(!r||typeof r!=='object'||!['count','until','burstUntil','best'].every(k=>Number.isSafeInteger(r[k])&&r[k]>=0)||r.best<r.count) return false;
+      if(r.burstStart!==undefined&&(!Number.isSafeInteger(r.burstStart)||r.burstStart<0)) return false;
+      if(r.carry!==undefined&&![0,1].includes(r.carry)) return false;
+      if(r.until===0&&r.count!==0) return false;
+      if(r.count>0&&r.until===0) return false;
+      if(r.count>=RENGEKI.threshold&&r.burstUntil===0) return false;
+      if(r.burstUntil===0) {
+        if(r.carry) return false;
+        if(r.burstStart!==undefined&&r.burstStart!==0) return false;
+      } else {
+        if(!Number.isSafeInteger(r.burstStart)||r.burstStart<0) return false;
+        if(r.count<RENGEKI.threshold||r.until<r.burstUntil) return false;
+        if(r.burstUntil<r.burstStart+RENGEKI.burst||r.burstUntil>r.burstStart+RENGEKI.cap) return false;
+      }
+      if(time!==undefined) {
+        if(!Number.isFinite(time)||time<0) return false;
+        const horizon=r.burstUntil>0?RENGEKI.cap:RENGEKI.window;
+        if(r.until>0&&(r.until<=time||r.until>time+horizon)) return false;
+        if(r.burstUntil>0&&(r.burstUntil<=time||r.burstUntil>time+RENGEKI.cap)) return false;
+        if(r.burstStart!==undefined&&r.burstStart>time) return false;
+      }
+    }
     return ['deckSeed','mintSeed','xp','marks','open','openedAt','cooldown','pressure','chain','lastDrop',
       'festival','lights','stamped','refined','collected','cycles','blasts','burst','burstUntil','biggest',
       'nextAuto','autoSide','steer','target'].every(k=>Number.isFinite(b[k]));
@@ -583,6 +608,7 @@
   }
   function tick(m) {
     const s=m.s,b=s.build;
+    tickRengeki(m);
     if(b.glide&&s.t-b.glide.t>=20) delete b.glide;
     if(b.open&&s.t>=b.open) {
       delete b.solo;
@@ -594,6 +620,63 @@
     }
     if(b.festival&&!--b.festival) m.emit('expire','festival');
     if(b.wave) wave(m);
+  }
+  function precision(m,kind) {
+    const s=m.s,b=s.build;
+    if(!s||!b||s.status!=='play') return false;
+    const r=b.rengeki??=( {count:0,until:0,burstUntil:0,best:0});
+    if(!Number.isSafeInteger(r.carry)) r.carry=0;
+    // The burst and the combo window end together. Once the absolute burst
+    // cap is spent, the old count cannot be recycled into another burst.
+    if(r.burstUntil&&r.burstUntil<=s.t) {
+      r.burstUntil=0;r.burstStart=0;r.carry=0;r.count=0;r.until=0;
+    }
+    const live=r.until>s.t;
+    r.count=live?r.count+1:1;
+    r.until=s.t+RENGEKI.window;
+    r.best=Math.max(r.best||0,r.count);
+    let burst=false,extended=false;
+    if(r.count>=RENGEKI.threshold) {
+      if(r.burstUntil>s.t) {
+        if(!Number.isSafeInteger(r.burstStart)||r.burstStart<0) r.burstStart=Math.max(0,r.burstUntil-RENGEKI.burst);
+        r.burstUntil=Math.min(r.burstUntil+RENGEKI.extend,r.burstStart+RENGEKI.cap);
+        r.until=Math.max(r.until,r.burstUntil);
+        extended=true;
+      } else {
+        r.burstStart=s.t;
+        r.burstUntil=s.t+RENGEKI.burst;
+        r.until=Math.max(r.until,r.burstUntil);
+        r.carry=0;
+      }
+      burst=r.burstUntil>s.t;
+    }
+    m.emit('rengeki',{kind,count:r.count,burst,extended});
+    return true;
+  }
+  function rengeki(s) {
+    const r=s.build?.rengeki;
+    const live=!!r&&r.until>s.t;
+    const burst=!!r&&r.burstUntil>s.t;
+    return {count:live?r.count:0,until:live?Math.max(0,r.until-s.t):0,
+      burst:burst?Math.max(0,r.burstUntil-s.t):0,best:r?.best||0,
+      threshold:RENGEKI.threshold,mult:RENGEKI.mult,window:RENGEKI.window,cap:RENGEKI.cap};
+  }
+  function rengekiMultiplier(s) {
+    return s.build?.rengeki?.burstUntil>s.t ? RENGEKI.mult : 1;
+  }
+  function tickRengeki(m) {
+    const s=m.s,r=s.build?.rengeki;
+    if(!r) return;
+    if(r.burstUntil && s.t>=r.burstUntil) {
+      r.burstUntil=0;r.burstStart=0;r.carry=0;r.count=0;r.until=0;
+      m.emit('rengekiBurstEnd');
+      return;
+    }
+    if(r.until && s.t>=r.until) {
+      const hadBurst=r.burstUntil>s.t;
+      r.count=0;r.until=0;
+      m.emit('rengekiEnd',{burst:hadBurst});
+    }
   }
   function bump(s) {
     const b=s.build;
@@ -635,8 +718,8 @@
     }
   }
 
-  const api={PRECHARGE,load,slag,replacement,swap,combos,synergies,points,effects,upgrade,LIMIT,overheated,coins,schools,cards,ranks,has,count,canChoose,arts,core,artName,artNotes,selectCore,gain,canRedraw,redraw,canBlast,ready,activeCoin,timeLeft,isHot,
-    install,valid,choose,shot,contact,hit,miss,landed,value,payout,onRoll,blast,tick,bump,drive};
+  const api={PRECHARGE,load,slag,replacement,swap,combos,synergies,points,effects,upgrade,LIMIT,RENGEKI,overheated,coins,schools,cards,ranks,has,count,canChoose,arts,core,artName,artNotes,selectCore,gain,canRedraw,redraw,canBlast,ready,activeCoin,timeLeft,isHot,
+    install,valid,choose,shot,contact,hit,miss,landed,value,payout,onRoll,blast,tick,bump,drive,precision,rengeki,rengekiMultiplier};
   root.GoldForge=api;
   if(typeof module!=='undefined') module.exports=api;
 })(globalThis);

@@ -137,6 +137,11 @@
       el.style.transform='translate('+((w-cw*fit)/2)+'px,'+((h-ch*fit)/2)+'px) scale('+fit+')';
       const v=this.view=geometry(mobile,cw,ch,compact);
       el.style.setProperty('--wing',v.x+'px');
+      el.style.setProperty('--hit',(44/fit)+'px');
+      el.style.setProperty('--target',(52/fit)+'px');
+      el.style.setProperty('--gap6',(6/fit)+'px');
+      el.style.setProperty('--gap4',(4/fit)+'px');
+      el.style.setProperty('--screen-px',(1/fit)+'px');
       this.show.resize(v,w,h,fit);
       $('playfield').style.inset=v.y+'px '+v.x+'px '+((mobile||compact?ch:1024)-v.y-v.pixels)+'px';
       const ratio=clamp(fit*(window.devicePixelRatio||1),.65,1.7);
@@ -246,7 +251,8 @@
       if(idle && !this.idlePile) {
         this.idlePile=root.GoldTray.paintPile(v,s);
       }
-      rack(c,v,s,motion,idle ? this.idlePile : null);
+      const quiet=idle||!$('shade').hidden||!$('daruma-help').hidden||!$('finish').hidden;
+      rack(c,v,s,motion,idle ? this.idlePile : null,!quiet&&!this.reduced);
       if([12,13].includes(this.preview)&&!root.GoldFate.blocked(s,this.preview)){
         for(const b of root.GoldFate.preview(s,this.preview)){
           disc(c,tx(b.x,b.z),v.base+v.d*b.z-2,15,'#a8212880','#ffb3a0',2);
@@ -277,7 +283,6 @@
       if(playing) this.show.surface(c,v,s,this.reduced);
       c.restore();
       const n=(s.t-s.lastBump)/21;
-      const quiet=idle||!$('shade').hidden;
       const shock=this.show.draw(s,v,quiet,this.reduced);
       const slap=n<1&&!this.reduced&&!quiet ? Math.sin(17*n+.9)*12*s.side*(1-n)**2 : 0;
       if(slap||shock||this.shaking) {
@@ -418,7 +423,7 @@
     }
     const ready=!idle&&root.GoldForge.ready(s.build);
     if(topic==='pressure'||topic==='stroke') {
-      const x=topic==='pressure'?690:855;
+      const x=Renderer.eyeX(topic);
       disc(c,x,106,45,null,'#fff6a6',4);
       star(c,x-35,77,10,'#fffbc6');
     } else expression(c,mood||(!idle&&fast?'star':''),t,reduced);
@@ -458,7 +463,13 @@
       label(c,value,x,y,v.mobile?23:25,'#fff29f','system-ui,sans-serif');
     }
     if(v.compact) {
-      if(!s.level) field.reserve(c,v.x/2,155,s,t,topic);
+      if(!s.level) {
+        c.save();
+        c.translate(v.x/2,84);
+        c.scale(.82,.9);
+        field.reserve(c,0,0,s,t,topic);
+        c.restore();
+      }
       return;
     }
     if (v.mobile) {
@@ -473,7 +484,7 @@
         c.restore();
       } else if (!s.level) {
         c.save();
-        c.translate(365,232);
+        c.translate(405,232);
         c.scale(.81,.95);
         field.reserve(c,0,0,s,t,topic);
         c.restore();
@@ -500,5 +511,6 @@
     if(!idle&&!s.level) field.reserve(c,108,267,s,t,topic);
   }
 
+  Renderer.eyeX=topic=>topic==='pressure'?690:855;
   root.GoldRenderer = Renderer;
 })(globalThis);

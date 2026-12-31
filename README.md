@@ -1,6 +1,6 @@
 # 黄金機関｜Pachinko Pusher
 
-[**在线游玩**](https://pachinko.tangshuyang.com/)　·　[离线单文件](https://github.com/tsy-fred/pachinko-pusher/releases/download/v20261230-b1/pachinko-pusher.html) · [跟达摩学一局](https://pachinko.tangshuyang.com/#tutorial)　·　[下载源码 ZIP](https://github.com/tsy-fred/pachinko-pusher/archive/refs/heads/main.zip)
+[**在线游玩**](https://pachinko.tangshuyang.com/)　·　[离线单文件（Build 1）](https://github.com/tsy-fred/pachinko-pusher/releases/download/v20261230-b1/pachinko-pusher.html) · [跟达摩学一局](https://pachinko.tangshuyang.com/#tutorial)　·　[下载源码 ZIP](https://github.com/tsy-fred/pachinko-pusher/archive/refs/heads/main.zip)
 
 一枚金币，先玩柏青哥，再玩推币机。瞄准上半场的钉阵，让金币弹向「月」「日」「福」。落下的金币会堆在推板前，等下一次推进，把整座金塔挤下前沿。
 
@@ -50,7 +50,7 @@
 
 ```sh
 # 运行物理、玩法和存档测试
-node --test tests/machine.test.cjs tests/revision.test.cjs
+node --test tests/machine.test.cjs tests/revision.test.cjs tests/risk.test.cjs
 
 # 将脚本、样式、图片和声音打包为 dist/ 下的单个 HTML 文件
 node tools/standalone.cjs
@@ -74,4 +74,4 @@ node tools/standalone.cjs
 
 Code is MIT licensed. Game media and screenshots are reserved. Sharing the complete, unmodified game is permitted under the [asset terms](ASSETS.md).
 
-**v20261230 · Build 1**　/　[tsy-fred](https://github.com/tsy-fred)
+**v20261231 · Build 2**　/　[tsy-fred](https://github.com/tsy-fred)

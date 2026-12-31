@@ -9,7 +9,7 @@
       '宝物回収','特殊貨回収','福に命中','鋳造','塔を崩す','蛇頭に命中','塔を崩す',sequence('鋳造','福','倒塔')][n.room];
     return objective+(n.room===11?'':' × '+J.need(n));
   }
-  root.GoldRoads=function(machine,{dialog,persist,enter,exportRun,goHome}){
+  root.GoldRoads=function(machine,{dialog,persist,enter,exportRun,goHome,floorBest}){
     function steps(r,bank) {
       const base=r.floor-r.floor%4;
       const end=base+4;
@@ -100,12 +100,16 @@
       const replace=J.boss(r)&&r.charms.length===3?'<p class="warning">御守「'+J.charms[r.charms[0]][0]+'」と交換</p>':'';
       const visits=r.visit===undefined?E.stops(r).map(i=>[E.sites[i],()=>stop(i),'amber stop']):[];
       let report='';
+      if(s.overtime?.result) report=(s.overtime.result==='success'?'延長戦 成功 ＋'+s.overtime.bonus+' 枚':
+        '延長戦 時間切れ'+(s.overtime.gap!==undefined?'　あと '+s.overtime.gap+' 枚届かず':'')+'　加算なし');
       if(r.visit!==undefined){
         let result='';
         if(r.visit===4) result='回収 ＋'+r.prize;
         if(r.visit===3) result=!r.purchase?'鈴':r.seed%2?'拾を五枚獲得':'鉛の代償・八投';
-        report=E.sites[r.visit]+' 訪問済み　'+result;
+        report=(report?report+'　':'')+E.sites[r.visit]+' 訪問済み　'+result;
       }
+      const best=floorBest?.(r.floor)||0;
+      report=(report?report+'　':'')+'この階の自己最高 回収 '+best+' 枚';
       dialog('第 '+(r.floor+1)+' 階　道を選ぶ',steps(r,s.bank)+replace+(report?'<p class="minor">'+report+'</p>':''),[
           ...choices,...visits,['巡礼絵図',()=>roadMap(),'dark map-key'],['道の詳細',details,'dark road-info'],
           ['記録を書き出す',()=>exportRun(s),'dark file-key'],['保存して戻る',goHome,'dark file-key']

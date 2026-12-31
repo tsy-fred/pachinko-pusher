@@ -219,8 +219,7 @@
     reset() {
       this.celebration=null;
       this.ripples=[];
-      this.volley=null;
-      this.lastVolleys=-999;
+      this.flybys=[];
       this.clear();
     }
     resize(v,width,height,fit,rail=0) {
@@ -252,9 +251,11 @@
           this.celebration={t,power,title,warmup:k==='ignite'};
         }
       }
-      if(k==='pay'&&s.build.burst>=12&&s.t-this.lastVolleys>280&&!this.celebration) {
-        this.volley={t};
-        this.lastVolleys=t;
+      // The simulation removes a drop on tick 23. Keep only its visual tail.
+      const coin=k==='pay'?p.coin:k==='loss'?p:null;
+      if(coin?.kind==='gold'&&!coin.item&&coin.fall===23) {
+        if(this.flybys.length>=64) this.flybys.shift();
+        this.flybys.push({coin,at:t});
       }
       if(k==='pulse'||k==='blast') {
         const w=s.build.wave;
@@ -301,19 +302,50 @@
         c.restore();
       }
     }
+    flights(s,v) {
+      const c=this.c,{x,y,w,h}=this.offset;
+      if(this.flybys.length) this.flybys=this.flybys.filter(f=>s.t-f.at<17);
+      if(!this.flybys.length&&!s.drops.length) return;
+      const ox=x+v.w/2,oy=y+v.y+(v.base+END*v.d)*v.u;
+      c.save();
+      c.translate(ox,oy);
+      c.scale(v.u,v.u);
+      const paint=(b,age)=>{
+        if(b.item||b.kind!=='gold') return;
+        // Project lateral momentum, an outward kick and gravity from the
+        // actual exit. Depth and rotation share the simulation clock.
+        const n=age/40,side=b.exit!==1,dir=side?Math.sign(b.exit):0;
+        const scale=1/(1-(.86+clamp(b.vz,0,240)/6000)*n);
+        const dx=tx(b.x,b.z)-W/2;
+        const px=(dx+(clamp(b.vx,-240,240)*.48+dir*195)*n)*scale;
+        const py=((b.z-END)*v.d+1+n*((side?-48:-182)+263*n))*scale;
+        const r=b.r*.94*scale;
+        if(Math.abs(px*v.u)>w/2+r*v.u*1.4||oy+py*v.u>h+r*v.u*1.4) return;
+        const pitch=Math.acos(clamp(v.d*.97,.56,.8)*.73);
+        const tilt=pitch-n*(7+b.id%4);
+        c.globalAlpha=unit((1-n)*7);
+        root.GoldDraw.token(c,b,px,py,r,Math.max(.09,Math.abs(Math.cos(tilt))),b.spin*.17+n*5);
+        this.dirty=true;
+      };
+      for(const b of s.drops) paint(b,b.fall);
+      for(let i=this.flybys.length-1;i>=0;i--) {
+        const f=this.flybys[i];
+        paint(f.coin,23+s.t-f.at);
+      }
+      c.restore();
+    }
     draw(s,v,hidden,reduced) {
       this.clear();
       if(hidden||reduced||!this.offset) {
-        if(reduced) { this.celebration=null;this.volley=null; }
+        if(reduced) { this.celebration=null;this.flybys=[]; }
         return null;
       }
       const c=this.c;
       const e=this.celebration;
       const age=e?(s.t-e.t)/60:0;
       if(e && age>2.5) this.celebration=null;
-      const volley=this.volley?(s.t-this.volley.t)/60:-1;
-      if(volley>1.4)this.volley=null;
-      if(!this.celebration&&!this.volley) return null;
+      this.flights(s,v);
+      if(!this.celebration) return null;
       const {w,h,x,y}=this.offset;
       this.dirty=true;
       c.save();
@@ -352,16 +384,6 @@
         }
         seal(c,elapsed,age,e.power,v,root.GoldLanguage.text(e.title));
         if(elapsed<1.94) orbit(c,age,v,e.power,e.warmup);
-      } else {
-        c.translate(x+v.w/2,y+v.y+v.pixels-48);
-        c.globalAlpha=unit((1.4-volley)*3.2);
-        for(let i=0;i<6;i++) {
-          const t=volley-i*.042;
-          if(t<0)continue;
-          const x=(i%2?1:-1)*(175+153*rand(i*4)+t*137);
-          const y=-t*(510+94*rand(i))+t*t*645;
-          coin3(c,{x,y,z:t*620,r:19,spin:i+t*4,yaw:t*9+i,tilt:i+t});
-        }
       }
       c.restore();
       // Thin the foreground ink across the gun, reels and targets.

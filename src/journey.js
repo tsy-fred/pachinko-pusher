@@ -77,12 +77,22 @@
     s.run={revision:REVISION,floor:1,room:0,elite:false,layout:0,seed:(s.seed^0x1fadb7c5)>>>0||1,
       gifts:[0,0,0,0],charms:[],startShot:0,startEarned:0,done:0,choices:[]};
   }
+  // Floor-entry checkpoint for retrying a failed floor without restarting the
+  // pilgrimage. Rewards already granted when entering the floor stay; coins
+  // and progress earned during the failed attempt are discarded.
+  function capture(s) {
+    if(!s.run) return;
+    const copy=JSON.parse(JSON.stringify(s));
+    delete copy.run.retry;
+    s.run.retry={floor:s.run.floor,state:copy};
+  }
   function valid(s) {
     const r=s.run;
     if(!E.valid(s)||!G.valid(s)) return false;
     if(s.level!==LEVEL) return r===undefined&&s.status!=='route';
     const room=x=>x&&natural(x.room)&&x.room<rooms.length&&typeof x.elite==='boolean'&&
       natural(x.layout)&&x.layout<6;
+    if(!r) return false;
     if(r.history!==undefined&&(!Array.isArray(r.history)||r.history.length>4||!r.history.every(i=>natural(i)&&i<rooms.length))) return false;
     return room(r)&&(r.skill===undefined||natural(r.skill))&&[undefined,1,REVISION].includes(r.revision)&&natural(r.floor)&&r.floor>0&&natural(r.done)&&natural(r.seed)&&r.seed>0&&r.seed<=4294967295&&
       Array.isArray(r.gifts)&&r.gifts.length===4&&r.gifts.every(natural)&&
@@ -92,6 +102,9 @@
       Array.isArray(r.choices)&&r.choices.length===(['route','vault'].includes(s.status)?2:0)&&
       r.choices.every(c=>room(c)&&natural(c.gift)&&c.gift<gifts.length&&
         (boss(r)?typeof c.charm==='string'&&Object.hasOwn(charms,c.charm):c.charm===undefined))&&
+      (r.retry===undefined||(!!r.retry&&typeof r.retry==='object'&&natural(r.retry.floor)&&r.retry.floor>0&&
+        !!r.retry.state&&typeof r.retry.state==='object'&&!Array.isArray(r.retry.state)&&
+        ['play','clearing'].includes(s.status)))&&
       (s.status==='play'||won(s));
   }
   function random(r,n) {
@@ -101,7 +114,7 @@
   }
   function progress(s,event,first) {
     const r=s.run;
-    if(!r||s.status!=='play') return;
+    if(!r||s.status!=='play'||s.overtime?.active) return;
     if((event==='strike'||event==='link')&&remaining(r)) r.skill=(r.skill||0)+1;
     if([event==='spin',event==='forge',event==='spin'&&first===1,event==='spin'&&first===2,
         event==='item',event==='special',event==='spin',event==='forge',event==='tower',
@@ -138,6 +151,7 @@
     if(s.status!=='clearing'||!won(s)||r.choices.length) return;
     rollRoads(r);
     s.status='route';
+    delete r.retry;
     s.settling=null;
     // Keep the stage transition serializable even between browser sessions.
     m.emit('floor',r.floor);
@@ -185,6 +199,7 @@
     r.history=[...(r.history||[]),r.room].slice(-4);
     Object.assign(r,n,{skill:0,startShot:s.stats.shots,startEarned:s.earned,done:0,choices:[]});
     delete r.gift;delete r.visit;delete r.purchase;delete r.prize;delete r.guard;
+    delete s.overtime;
     if(n.charm) {
       r.charms.push(n.charm);
       if(r.charms.length>3) r.charms.shift();
@@ -216,6 +231,7 @@
     }
     if(boss(r)) G.enter(m);
     m.notice(rooms[n.room][2],220);
+    capture(s);
     m.emit('route',r.floor);
     return true;
   }
@@ -229,7 +245,7 @@
     s.build.xp=560;
     return advance(m,0);
   }
-  const api={practice,practiceRoom,guardian,branch,forecast,challenge,remaining,rewardCard,previewCards,rewards,LEVEL,rooms,gifts,charms,invoke,boss,need,score,target,firstGoal,won,install,valid,settle,progress,preview,advance};
+  const api={practice,practiceRoom,guardian,branch,forecast,challenge,remaining,rewardCard,previewCards,rewards,LEVEL,rooms,gifts,charms,invoke,boss,need,score,target,firstGoal,won,install,capture,valid,settle,progress,preview,advance};
   root.GoldJourney=api;
   if(typeof module!=='undefined') module.exports=api;
 })(globalThis);

@@ -11,7 +11,7 @@ def verify(browser,url,output=None):
         p=browser.new_page(offline=True,viewport=dict(width=390,height=844) if phone else dict(width=1280,height=800),
                            is_mobile=phone,has_touch=phone,device_scale_factor=2 if phone else 1)
         p.on('pageerror',lambda e:errors.append(str(e)))
-        p.set_default_timeout(6500)
+        p.set_default_timeout(15000)
         p.goto(url)
         p.wait_for_selector('#endless')
         if phone:
@@ -22,7 +22,7 @@ def verify(browser,url,output=None):
           s.phase=.37;
           m.aim(220);
           if(mode==='link'||mode==='strike'){
-            s.run.elite=true;
+            s.run.elite=true;s.run.retry.state.run.elite=true;
             m.credit(GoldJourney.target(s.run)+23,0,null);
             for(const id of [2,7]) GoldFate.acquire(s.fate,id);
           } else {
@@ -110,7 +110,7 @@ def verify(browser,url,output=None):
             p.wait_for_function('audit.ends===1')
             p.wait_for_timeout(160)
             p.screenshot(path=output/'达标结算.jpg',quality=94)
-        expect(p.locator('#shade')).to_be_visible()
+        expect(p.locator('#shade')).to_be_visible(timeout=15000)
         expect(flag).to_be_hidden()
         answer=p.evaluate("""level=>{
           const a=audit,s=live,save=JSON.parse(localStorage.getItem(GoldSave.KEY));
@@ -132,7 +132,7 @@ def verify(browser,url,output=None):
           return [a.sameFrame,a.duration,a.settled,s.earned,s.bank,s.stats.jackpots,s.run?.skill];
         }""",level)
         immediate,duration,settled,earned,bank,jackpots,skill=answer
-        assert 820<duration<2500 and settled<duration,answer
+        assert 9970<=settled<=duration<13500,answer
         if mode in ('wave','resume'):
             assert jackpots==1 and earned>=(200 if level==3 else 92)+500
             if mode=='wave':

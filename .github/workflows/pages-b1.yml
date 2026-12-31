@@ -1,4 +1,4 @@
-name: Deploy verified b1
+name: Deploy verified b2
 on:
   push:
     branches: [main]
@@ -15,11 +15,11 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          node --test tests/machine.test.cjs tests/revision.test.cjs
+          node --test tests/machine.test.cjs tests/revision.test.cjs tests/risk.test.cjs
           node tools/standalone.cjs
           mkdir upload
           cp dist/pachinko-pusher.html upload/index.html
-          echo '33d76648ace18f02d3d96d699abe7eea181047a612e92fcff5f783e36a79ecf7  upload/index.html' | sha256sum -c -
+          echo 'b9bad749ad135bab7f7bc33b5abeab1a2308838472441a897803d40edcab4583  upload/index.html' | sha256sum -c -
       - name: Check deployment credentials
         id: credentials
         env:
@@ -28,7 +28,7 @@ jobs:
           echo "ready=$TOKEN_SET" >> "$GITHUB_OUTPUT"
           if [ "$TOKEN_SET" != true ]; then
             echo "::warning::Build verified only. Missing CLOUDFLARE_API_TOKEN. Deployment skipped."
-            echo "Verified b1. Deployment skipped because CLOUDFLARE_API_TOKEN is missing." >> "$GITHUB_STEP_SUMMARY"
+            echo "Verified b2. Deployment skipped because CLOUDFLARE_API_TOKEN is missing." >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Deploy to pachinko-pusher
         if: steps.credentials.outputs.ready == 'true'

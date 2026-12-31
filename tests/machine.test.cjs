@@ -1048,7 +1048,7 @@ test('legacy route keeps its quota and the previewed partner is actually dealt',
 
 test('elite gate accepts a link and a timed strike, but not raw earnings or a discard',()=>{
   const m=new Machine({level:4,seed:3309}),s=m.s,r=s.run;
-  r.floor=5;r.elite=true;r.done=J.need(r);
+  r.floor=5;r.elite=true;J.capture(s);r.done=J.need(r);
   m.credit(J.target(r),0,null);
   assert.equal(s.status,'play');
   give(m,2,4,7);

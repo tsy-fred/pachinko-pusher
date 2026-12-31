@@ -215,12 +215,16 @@ test('R1 preview selects exactly the sacrificed pieces, even after a drop',()=>{
 test('R3 four new charms trigger through real actions and upgrades only affect their school',()=>{
   const m=run(4),s=m.s,r=s.run,b=s.build;
   r.charms=['moon','star','coin'];
+  J.capture(s);
   s.phase=.39;m.aim(215);assert.ok(m.bump(1));assert.equal(s.gate,240);
   for(let n=0;n<10;n++){s.nextShot=s.t;m.fire();}
   assert.ok(s.air.some(c=>c.kind==='festival'));
   const c=s.air[0];
   assert.ok(m.hit('forge',1,c,{x:270}));assert.ok(s.air.some(c=>c.kind==='crown'));
-  r.charms=['bell'];s.fate.pool=[16];s.fate.hand=[];const prev=s.fate.drawn;
+  roundtrip(m);
+  // The second fixture changes the floor's starting loadout on both sides.
+  r.charms=['bell'];r.retry.state.run.charms=r.charms.slice();
+  s.fate.pool=[16];s.fate.hand=[];const prev=s.fate.drawn;
   const key=Object.assign(m.coin('gold',240),{item:'key',fall:22,exit:1,z:314});
   s.drops.push(key);m.collect();assert.equal(s.fate.drawn,prev+1);
   build(m,[0,1,2]);
@@ -675,6 +679,8 @@ test('Only the banked coin quotas double, after rounding, even on a distant floo
   const m=run(4),s=m.s;
   assert.equal(J.target(s.run),92);
   s.run.revision=1;
+  // Revision 1 runs predate the floor checkpoint, so a legacy save has none.
+  delete s.run.retry;
   s.run.done=1;
   m.credit(46,0,null);
   roundtrip(m,500);

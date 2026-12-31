@@ -36,6 +36,8 @@ body::before {
 #scene { transform:translate3d(0,0,0) }
 #hardware { isolation:isolate }
 #spectacle { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+#viewport:has(#daruma-help:not([hidden])) #talk { visibility:hidden }
+#viewport:has(#shade:not([hidden]),#daruma-help:not([hidden]),#finish:not([hidden])) #spectacle { visibility:hidden }
 #cabinet.portrait { border-radius:9px }
 button {
   appearance:none; -webkit-appearance:none; font:inherit; color:inherit; background:none; border:none; margin:0;
@@ -721,7 +723,7 @@ button > * { pointer-events:none }
 .portrait #ask { left:384px; width:232px; top:2px; height:152px }
 .portrait #ask::after { bottom:7px; font-size:25px }
 #talk {
-  position:absolute; left:971px; top:64px; max-width:485px; width:max-content; isolation:isolate;
+  position:absolute; left:971px; top:16px; max-width:485px; width:max-content; isolation:isolate;
   background:linear-gradient(150deg,#fff6d6,#f9dcaa 64%,#eec486); border:4px solid #522b12;
   box-shadow:0 0 0 2px #d99e4d,0 6px 9px #0f0909bb,inset 0 0 0 3px #e1b571; border-radius:19px;
   font:900 28px/1.37 var(--song); padding:12px 20px; color:#3d170e; text-wrap:balance; text-align:center;
@@ -1082,3 +1084,144 @@ button > * { pointer-events:none }
 }
 #game[data-lesson] #aim {border-radius:30px}
 #lesson-ring {position:absolute;transform:translate(-50%,-50%);width:90px;height:90px;border-radius:50%;border:6px solid #fff5ad;box-shadow:0 0 18px #ffd638,inset 0 0 15px #f7cd4b;pointer-events:none}
+
+/* Precision streak badge and finish choice stay in the glass layer. */
+#rengeki {
+  position:absolute; left:50%; bottom:151px; transform:translateX(-50%); z-index:3;
+  display:flex; align-items:center; gap:.42em; padding:3px 12px; border-radius:999px;
+  background:linear-gradient(#1c1410,#2b1a0e); border:2px solid #b8894a;
+  box-shadow:0 0 0 2px #160804,0 0 14px #ffcf6a55; color:#ffe6a8;
+  font:800 19px/1.2 var(--sans); letter-spacing:.04em; pointer-events:none; white-space:nowrap;
+}
+#rengeki[hidden] { display:none }
+#rengeki b { color:#fff3c4 }
+#rengeki .rengeki-pips { display:flex; gap:4px }
+#rengeki .rengeki-pips i {
+  width:11px; height:11px; border-radius:50%; background:#4a3a2b;
+  box-shadow:inset 0 1px 2px #000;
+}
+#rengeki .rengeki-pips i.lit { background:linear-gradient(#fff4b0,#ffb23a); box-shadow:0 0 8px #ffd36a }
+#rengeki.soon { border-color:#8fb7b7 }
+#rengeki.soon .rengeki-pips i.lit { background:linear-gradient(#d8ffff,#4fc7c7) }
+#rengeki.burst {
+  border-color:#ffe27a; color:#fff4c2; background:linear-gradient(#4a1a0d,#8d2a12);
+  box-shadow:0 0 0 2px #2b0b04,0 0 22px #ffb23a;
+}
+#rengeki.burst b { color:#fffbe0 }
+.portrait #rengeki { bottom:274px; font-size:27px; padding:4px 16px; gap:.5em }
+.portrait #rengeki .rengeki-pips i { width:15px; height:15px }
+#left.soon,#right.soon {
+  --light:#3d6f70; --middle:#28565a; --shine:#c8ffff;
+  box-shadow:inset 0 0 16px #52d7d7,0 0 0 4px #7fe8e0,0 0 22px 4px #3cc7c7aa;
+}
+.reduced #left.soon,.reduced #right.soon { box-shadow:inset 0 0 16px #52d7d7,0 0 0 4px #7fe8e0 }
+#finish-choice {
+  position:absolute; left:50%; bottom:2px; transform:translateX(-50%); width:min(880px,96%);
+  display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:auto; z-index:2;
+}
+#finish-choice[hidden] { display:none }
+#finish-clock,#finish-reward { display:block; font-variant-numeric:tabular-nums }
+#finish-clock { font-size:1.35em; color:#fff9e5 }
+#finish-reward { color:#ffce54; font-size:1.12em }
+#finish-overtime {
+  margin:0; padding:5px 16px; border-radius:10px; background:#1b0c07e8;
+  border:2px solid #d9a34f; color:#ffe6a6; font:800 22px/1.3 var(--sans);
+  text-align:center; text-shadow:0 2px #100402;
+}
+.finish-actions { display:flex; gap:16px }
+.finish-actions .key { height:74px; min-width:250px; padding:0 22px; font-size:26px; border-radius:18px }
+.portrait #finish-choice { bottom:0; width:94%; gap:10px }
+.portrait #finish-overtime { font-size:30px; padding:6px 14px }
+.portrait .finish-actions .key { height:118px; min-width:330px; font-size:34px }
+#finish:has(#finish-choice:not([hidden])) .finish-mark { margin-top:-206px }
+.portrait #finish:has(#finish-choice:not([hidden])) .finish-mark { margin-top:-300px }
+.compact #finish:has(#finish-choice:not([hidden])) .finish-mark { margin-top:-312px }
+.compact #finish:has(#finish-choice:not([hidden])) .finish-mark,
+.portrait #finish:has(#finish-choice:not([hidden])) .finish-mark { width:65% }
+.compact .finish-actions .key { height:140px; min-width:340px; font-size:34px }
+.compact #finish-overtime { font-size:30px }
+@media (max-width:400px) and (orientation:portrait) {
+  .portrait .finish-actions .key { height:140px; min-width:340px; font-size:34px }
+  .portrait #finish-overtime { font-size:32px }
+}
+
+/* Layout revision: keep the glass, move transient controls off the cards. */
+#version { font-variant-numeric:tabular-nums; color:#ffdc89 }
+#game #home[hidden] { display:none!important }
+
+/* Merge the plain-game exit into pause; auto aim is a pause option, shown only while running. */
+#game #shop {
+  flex-direction:row; gap:8px; font-size:27px; height:64px; padding:0 14px; left:21px; top:162px;
+}
+#game #shop b { font:inherit }
+#game #pause-key { left:auto; right:21px; top:162px; bottom:auto; width:171px; height:64px; font-size:29px }
+.compact #game #pause-key { right:calc(var(--mid) + 10px); top:22px; width:calc(var(--mid) - 55px); height:111px; font-size:46px }
+.compact #game #shop { left:390px; top:22px; width:230px; height:111px; font-size:32px }
+.compact #game #shop svg { display:none }
+.portrait #game #drive, .compact #game #drive { display:none!important }
+.portrait #game #forge-key { left:150px; top:315px; width:280px }
+.portrait #game #blast { left:570px; top:315px; width:280px }
+/* The endless-only shop joins the forge row between the two service keys. */
+.portrait #game #shop {
+  left:434px; top:315px; width:130px; min-width:130px; height:112px; font-size:31px; padding:0;
+}
+.portrait #game #shop svg { display:none }
+.portrait #game #shop b { font-size:31px; letter-spacing:1px }
+.portrait #game #home { left:auto; right:44px; top:170px; width:180px; height:112px; font-size:30px }
+
+/* Keep the shop strip clear of the fan and fit the hand to the new supply flow. */
+#hand { gap:34px }
+#supply { width:330px }
+.portrait #hand { justify-content:center; gap:22px }
+.portrait #supply { width:auto; max-width:520px; flex-wrap:nowrap }
+.portrait #supply #cast { min-width:168px; height:64px; min-height:64px; font-size:31px }
+.portrait #supply-tip { width:auto; flex:1 1 0; min-width:0 }
+.compact #hand { gap:18px }
+.compact #supply { width:calc(50% - 492px); flex-wrap:wrap; gap:10px }
+.compact #supply #cast { min-width:126px; min-height:78px; font-size:30px; padding:4px 12px }
+
+/* Mobile controls never hide the mute button or push a long hint under it. */
+#mute { width:44px; height:44px; min-width:44px; min-height:44px }
+.compact #mute { left:calc(var(--wing) - 194px); right:auto; top:22px }
+.portrait #talk {
+  left:auto; right:calc(54 * var(--screen-px)); top:calc(8 * var(--screen-px));
+  max-width:min(calc(310 * var(--screen-px)), calc(100% - calc(120 * var(--screen-px))));
+  padding:calc(8 * var(--screen-px)) calc(12 * var(--screen-px)); font-size:calc(14 * var(--screen-px)); line-height:1.32;
+  white-space:pre-line;
+}
+.compact #talk {
+  /* Keep live speech above the focused question mark without taking input. */
+  z-index:5; pointer-events:none;
+  left:50%; right:auto; transform:translateX(-50%); top:calc(56 * var(--screen-px));
+  max-width:min(calc(270 * var(--screen-px)), calc(100% - calc(230 * var(--screen-px))));
+  padding:calc(8 * var(--screen-px)) calc(12 * var(--screen-px)); font-size:calc(13 * var(--screen-px)); line-height:1.32;
+  white-space:pre-line;
+}
+
+/* Leave both dials visible while announcing the highlighted eye. */
+.portrait #talk:is([data-topic=pressure],[data-topic=stroke]) {
+  top:452px; left:50%; right:auto; transform:translateX(-50%); max-width:90%;
+}
+
+/* Active Daruma help: dim the cabinet, keep the face and the subject lit. */
+#daruma-help {
+  position:fixed; inset:0; z-index:40; outline:none; pointer-events:auto;
+  touch-action:none; overscroll-behavior:contain; cursor:pointer;
+}
+#daruma-shade { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible }
+#daruma-curtain { fill:rgba(5,2,1,.65) }
+#daruma-rings { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible;
+  filter:drop-shadow(0 0 7px #ffd05a99) }
+#daruma-bubble {
+  position:absolute; z-index:2; max-width:min(520px,calc(100% - 24px)); pointer-events:none;
+  background:linear-gradient(150deg,#fff6d6,#f9dcaa 64%,#eec486); border:3px solid #522b12;
+  box-shadow:0 0 0 2px #d99e4d,0 6px 14px #0f0909cc,inset 0 0 0 2px #e1b571; border-radius:14px;
+  padding:10px 16px; color:#3d170e; text-align:center; font:900 17px/1.35 var(--song);
+}
+#daruma-help-text { margin:0; white-space:pre-line; text-wrap:balance }
+#daruma-help-next { display:block; margin-top:4px; font:700 11px/1.25 var(--sans); color:#6b3a1c; letter-spacing:.02em }
+@media(max-width:520px) {
+  #daruma-bubble { padding:8px 12px; font-size:15px }
+  #daruma-help-next { font-size:10px }
+}
+#cabinet[inert] #attract, #cabinet[inert] #game { pointer-events:none }

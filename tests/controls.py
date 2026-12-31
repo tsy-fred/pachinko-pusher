@@ -32,6 +32,9 @@ def verify(browser, url):
         }""")
         p.click('#continue')
         p.wait_for_function('window.live && !document.querySelector("#game").hidden')
+        # Wait for the new run's first draw before sending the next input.
+        p.evaluate("()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
+        p.wait_for_function('window.live && drawnAim===live.aim')
 
     def point(selector,x=.5,y=.5):
         b=p.locator(selector).bounding_box()
@@ -112,7 +115,10 @@ def verify(browser, url):
         expect(p.locator('.smack.precise')).to_have_count(0)
         assert p.evaluate('live.lastBump===live.lastCharge && live.stats.bumps===1')
     load('m.aim(220);')
+    p.wait_for_function('window.live && live.aim===220 && drawnAim===220')
     p.keyboard.press('q')
+    # The release commits in the keyup handler itself: no timer may be
+    # needed before the bump is observable.
     assert p.evaluate('live.stats.bumps===1 && !live.lastCharge')
     expect(p.locator('.smack.precise')).to_have_count(0)
 
@@ -134,7 +140,8 @@ def verify(browser, url):
     expect(p.locator('#talk')).to_contain_text('机巧连携')
     assert p.evaluate('!live.fate.until && live.fate.purify===12')
     p.click('#pause-key')
-    p.locator('#actions button').nth(1).click()
+    # The pause menu gained an auto-aim toggle after 遊戯再開; 遊び方 is third.
+    p.locator('#actions button').nth(2).click()
     p.locator('.lessons button').filter(has_text='连携').click()
     p.locator('#actions button').filter(has_text='连携表').click()
     expect(p.locator('.combo:visible')).to_have_count(3)

@@ -6,6 +6,7 @@
   const forge = typeof module!=='undefined' ? require('./forge.js') : root.GoldForge;
   const fate = typeof module!=='undefined'?require('./fate.js'):root.GoldFate;
   const journey = typeof module!=='undefined'?require('./journey.js'):root.GoldJourney;
+  const overtime = typeof module!=='undefined'?require('./overtime.js'):root.GoldOvertime;
   const STEP = 1 / 60, INITIAL = 48, SHOT_INTERVAL = 11, FULL = 4;
   const interval=s=>s.fate.rapid>s.t||s.fever?6:s.build.cards.length>=3?8:SHOT_INTERVAL;
   const FEVER = 24 * 60, ROLL = 122, LOCK = 270;
@@ -61,6 +62,7 @@
           id:++this.s.id,kind:'gold',x:i<23?40+i*40:60+(i-23)*40,z:i<23?20:56,
           vx:0,vz:0,vy:0,r:R,mass:1,spin:i*2.4,paid:false,born:-1000
         });
+        if(this.s.run) journey.capture(this.s);
       }
     }
     // Both streams are part of the save. Cosmetic particles and audio use neither.
@@ -181,6 +183,7 @@
           s.build.timers.stormShot=s.stats.shots;
           this.release('thunder',s.aim);
         }
+        forge.precision(this,'strike');
         journey.progress(s,'strike');
         journey.invoke(this,'strike');
         this.emit('target',{kind:'strike',i:0,peg:{x:s.aim,y:0}});
@@ -242,13 +245,18 @@
     }
     onTower() { journey.progress(this.s,'tower'); }
     hit(kind,i,coin,peg) {
-      if(kind==='guardian') return root.GoldGuardian.hit(this,coin,peg);
+      if(kind==='guardian') {
+        const ok=root.GoldGuardian.hit(this,coin,peg);
+        if(ok) forge.precision(this,'guardian');
+        return ok;
+      }
       const first=this.s.build.first;
       const active=forge.hit(this,kind,i,coin,peg);
       if(active) {
         fate.hit(this,kind);
         journey.invoke(this,kind);
         journey.progress(this.s,kind,first);
+        if(kind==='spin'||kind==='forge') forge.precision(this,kind);
         this.s.hits[i]=this.s.t;
         this.emit('target',{kind,i,peg});
       }
@@ -259,7 +267,7 @@
       const linked=!discard&&fate.link(this.s,id)>=0;
       if(!fate.play(this,id,discard)) return false;
       if(!discard) journey.invoke(this,'card');
-      if(linked) journey.progress(this.s,'link');
+      if(linked) { forge.precision(this,'link'); journey.progress(this.s,'link'); }
       return true;
     }
     advance(index) { return journey.advance(this,index); }
@@ -333,7 +341,7 @@
       s.stats.ordinary += ordinary;
       s.stats.extra += amount - ordinary;
       if(s.run) journey.progress(s,'credit');
-      else if (s.level && s.status==='play' && s.earned>=stageGoal(s)) s.status='clearing';
+      else if (s.level && s.status==='play' && !overtime.active(s) && s.earned>=stageGoal(s)) s.status='clearing';
       forge.payout(this,amount);
       this.emit('pay', { amount, coin });
     }
@@ -362,7 +370,16 @@
         if (!face) { this.emit('empty',c); continue; }
         s.stats.recovered++;
         if(forge.activeCoin(c.kind)) { journey.progress(s,'special'); }
-        const amount=face*(isDouble(s,c)?2:1),b=s.build;
+        const mult=forge.rengekiMultiplier(s),base=face*(isDouble(s,c)?2:1),b=s.build;
+        let amount=base;
+        if(mult>1) {
+          // Carry the half-coin remainder instead of rounding every coin up:
+          // ten ordinary coins under x1.5 pay 15, never 20.
+          const r=b.rengeki,carry=r&&Number.isSafeInteger(r.carry)?r.carry:0;
+          const halves=carry+base*3;
+          amount=Math.min(face*3,Math.floor(halves/2));
+          if(r) r.carry=halves%2;
+        }
         b.combo=(b.chain===1?0:b.combo||0)+amount;
         b.record=Math.max(b.record||0,b.combo);
         this.credit(amount,c.kind==='gold'?1:0,c);
@@ -400,6 +417,7 @@
     }
     checkEnd(peak,enteredClear=false) {
       const s = this.s;
+      if (overtime.active(s)) { s.settling=null; return; }
       if (s.bank > 0 && s.status === 'play' && root.GoldGuardian.timeLeft(s)>0) {
         s.rescue = false;
         s.settling = null;
@@ -453,6 +471,7 @@
       s.slide=clamp((s.slide||0)+(closed?1:-1),0,12);
       this.physics.move(this);
       this.collect();
+      overtime.tick(this);
       if (s.t % (s.level ? 60 : 180) === 0) {
         s.stats.curve.push([s.t, s.bank]);
         // On very long jackpot runs thin the older points, retaining the start

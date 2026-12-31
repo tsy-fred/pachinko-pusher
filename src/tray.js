@@ -274,7 +274,7 @@
     drawPile(c,view,s,null);
     return canvas;
   }
-  function rack(c, view, s, t, idle) {
+  function rack(c, view, s, t, idle, fly) {
     const { d,base,height } = view;
     const front=base+END*d;
     ports(c,view,s,t);
@@ -323,6 +323,7 @@
       }
     }
     for (const b of s.drops) {
+      if(fly && !b.item && b.kind==='gold') continue;
       const n=b.fall/23, side = b.exit!==1;
       const x=tx(b.x,b.z) + (side?Math.sign(b.exit)*24*n:0);
       const y=base+d*b.z-5+(side?19:height-front-4)*n*n;

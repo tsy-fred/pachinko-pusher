@@ -42,6 +42,12 @@ def coords(p, selector, x=.5, y=.5):
 def action(p, text):
     return p.locator('#actions').get_by_text(text, exact=True)
 
+def leave(p):
+    # "保存して戻る" now lives in the pause menu; the old header key is hidden
+    # during play.
+    p.locator('#pause-key').click()
+    p.locator('#actions button').last.click()
+
 def load_fixture(p, script):
     p.evaluate("""key=>{
       const data=new GoldSave.Save().data;
@@ -113,7 +119,7 @@ def continuity(browser):
         p.locator('#campaign').click()
         p.locator('#actions button').nth(stage).click()
         p.locator('#fire').click()
-        p.locator('#home').click()
+        leave(p)
         expect(p.locator('#attract')).to_be_visible()
         saved.append(run(p))
         assert saved[stage]['level']==stage and saved[stage]['stats']['shots']==1
@@ -130,7 +136,7 @@ def continuity(browser):
         p.wait_for_timeout(130)
         assert run(p)==saved[stage]
         assert data(p)['slots']==saved
-        p.locator('#home').click()
+        leave(p)
     p.locator('#continue').click()
     p.keyboard.press('Escape')
     action(p,'最初から').click()
@@ -138,7 +144,7 @@ def continuity(browser):
     assert data(p)['slots']==saved
     action(p,'最初から').click()
     action(p,'新しく開始').click()
-    p.locator('#home').click()
+    leave(p)
     new_run=run(p)
     assert new_run['stats']['shots']==0 and data(p)['previous'][0]==prev
     p.reload()
@@ -148,12 +154,12 @@ def continuity(browser):
     assert run(p)==prev and data(p)['slots']==saved and data(p)['previous'][0]==new_run
     p.keyboard.press('KeyD')
     wait(p,"s.fever>0 && s.pot>0 && s.pot<500")
-    p.locator('#home').click()
+    leave(p)
     partial=run(p)
     p.locator('#campaign').click()
     p.locator('#actions button').nth(3).click()
     action(p,'続きから').click()
-    p.locator('#home').click()
+    leave(p)
     p.reload()
     p.locator('#endless').click()
     action(p,'続きから').click()
@@ -167,7 +173,7 @@ def continuity(browser):
     p=opened(browser,390,844,True,True)
     p.locator('#endless').tap()
     p.locator('#fire').tap()
-    p.locator('#home').tap()
+    leave(p)
     expect(p.locator('#panel-title')).to_have_text('保存不可')
     action(p,'一時的に戻る').tap()
     p.locator('#continue').tap()
@@ -209,9 +215,9 @@ def file_roundtrip(browser):
     q=opened(browser,390,844,True)
     q.locator('#campaign').tap()
     q.locator('#actions button').nth(1).tap()
-    q.locator('#home').tap()
+    leave(q)
     q.locator('#endless').tap()
-    q.locator('#home').tap()
+    leave(q)
     before=data(q)
     q.locator('#settings').tap()
     action(q,'記録の管理').tap()
@@ -230,7 +236,7 @@ def file_roundtrip(browser):
     assert run(q)==snap
     assert data(q)['previous'][0]==before['slots'][0]
     assert data(q)['slots'][1:]==before['slots'][1:]
-    q.locator('#home').tap()
+    leave(q)
     q.reload()
     q.locator('#settings').tap()
     action(q,'記録の管理').tap()
@@ -245,7 +251,7 @@ def file_roundtrip(browser):
     blocked=opened(browser,blocked=True)
     blocked.locator('#endless').click()
     blocked.locator('#fire').click()
-    blocked.locator('#home').click()
+    leave(blocked)
     expect(blocked.locator('#panel-title')).to_have_text('保存不可')
     backup=json.loads(take(blocked))
     assert backup['run']['stats']['shots']==1
@@ -271,7 +277,7 @@ def swing_and_return(browser):
     assert snap==run(p)
     p.mouse.click(*coords(p,'#playfield',.07,.36))
     expect(p.locator('#tip')).to_contain_text('判定中')
-    p.locator('#home').click()
+    leave(p)
     shot=run(p)
     assert shot['build']['solo']==shot['lastPaid'] and shot['stats']['shots']==3
     p.reload()
@@ -300,7 +306,7 @@ def close_reopen(pw):
         p=launch()
         p.locator('#endless').click()
         p.mouse.click(*coords(p,'#playfield',.25,.35))
-        p.locator('#home').click()
+        leave(p)
         prev=data(p)
         assert prev['slots'][0]['air'] and len(prev['slots'][0]['build']['offer'])==3
         p.context.close()
@@ -326,11 +332,16 @@ def close_reopen(pw):
         # A pending tap must disappear on exit, even before the next frame.
         load_fixture(q,'m.fire();')
         q.locator('#continue').click()
-        q.evaluate("""()=>{document.getElementById('fire').click();document.getElementById('home').click()}""")
+        q.evaluate("""()=>{
+          document.getElementById('fire').click();
+          document.getElementById('pause-key').click();
+          Array.from(document.querySelectorAll('#actions button')).at(-1).click();
+        }""")
+        expect(q.locator('#attract')).to_be_visible()
         q.locator('#continue').click()
         q.keyboard.press('KeyA')
         q.wait_for_timeout(630)
-        q.locator('#home').click()
+        leave(q)
         assert run(q)['t']>19 and run(q)['stats']['shots']==1
         q.context.close()
     print('full browser close/relaunch, exact state, one wake-up shot, cancellation before feed OK',flush=True)
@@ -373,7 +384,7 @@ def builds_and_returns(browser):
             p.keyboard.press('KeyR')
     p.keyboard.press('KeyB')
     wait(p,'s.build.wave && s.build.wave.age>=2')
-    p.locator('#home').click()
+    leave(p)
     before=run(p)
     assert before['build']['blasts']==1 and before['build']['wave']
     p.reload()
@@ -417,7 +428,7 @@ def motion_and_preview(browser):
     p.locator('#endless').tap()
     p.locator('#forge-key').tap()
     p.locator('.part').last.tap()
-    p.locator('#home').tap()
+    leave(p)
     saved=data(p)
     p.evaluate("""()=>{
       const draw=GoldSpectacle.prototype.draw;
@@ -462,6 +473,24 @@ def motion_and_preview(browser):
 
 def keyboard_and_restore(browser):
     p=opened(browser)
+    key=p.keyboard
+    # First visit opens the explicit practice/experience dialog; Escape must
+    # really return to the attract screen, then Enter on the focused lesson
+    # dismisses it via the real keyboard path before the ordinary run.
+    key.press('Enter')
+    expect(p.locator('#panel')).to_contain_text('練習と体験')
+    key.press('Escape')
+    expect(p.locator('#panel')).to_be_hidden()
+    expect(p.locator('#endless')).to_be_visible()
+    expect(p.locator('#game')).to_be_hidden()
+    assert p.evaluate("document.getElementById('experience').classList.contains('first-visit')")
+    key.press('Enter')
+    expect(p.locator('#panel')).to_contain_text('練習と体験')
+    key.press('Enter')
+    expect(p.locator('#game')).to_be_visible()
+    assert p.evaluate("localStorage.getItem('ougon-kikan:lesson')")=='seen'
+    p.reload()
+    expect(p.locator('#endless')).to_be_visible()
     key=p.keyboard
     key.press('Enter')
     expect(p.locator('#game')).to_be_visible()
@@ -568,6 +597,7 @@ def mouse_and_challenges(browser):
     """)
     p.locator('#continue').click()
     p.locator('#more').click()
+    p.locator('#finish-settle').click()
     expect(p.locator('#panel-title')).to_have_text('勝負達成')
     assert data(p)['clears'][0]
     action(p,'次の勝負').click()

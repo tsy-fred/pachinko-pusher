@@ -12,6 +12,7 @@
     cascade:[7,.5,.42],detonate:[6,.4,.54],chargedSlap:[4,.18,.61],
     discard:[1,.12,.24],arcana:[1,.12,.47],card:[1,.12,.48],auto:[4,.09,.28],
     finish:[4,.1,.52],floor:[5,.2,.56],rescue:[6,.45,.34],festival:[7,.35,.49],
+    rengeki:[4,.055,.47],rengekiEnd:[2,.14,.16],overtime:[5,.24,.44],overtimeEnd:[4,.12,.48],
   };
   const length=[.32,.36,.28,.5,.58,.84,1.45,1.27];
   class Sound {
