@@ -1,0 +1,42 @@
+name: Deploy verified b1
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: pages-b1
+jobs:
+  deploy:
+    if: github.repository == 'tsy-fred/pachinko-pusher' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          node --test tests/machine.test.cjs tests/revision.test.cjs
+          node tools/standalone.cjs
+          mkdir upload
+          cp dist/pachinko-pusher.html upload/index.html
+          echo '33d76648ace18f02d3d96d699abe7eea181047a612e92fcff5f783e36a79ecf7  upload/index.html' | sha256sum -c -
+      - name: Check deployment credentials
+        id: credentials
+        env:
+          TOKEN_SET: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: |
+          echo "ready=$TOKEN_SET" >> "$GITHUB_OUTPUT"
+          if [ "$TOKEN_SET" != true ]; then
+            echo "::warning::Build verified only. Missing CLOUDFLARE_API_TOKEN. Deployment skipped."
+            echo "Verified b1. Deployment skipped because CLOUDFLARE_API_TOKEN is missing." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Deploy to pachinko-pusher
+        if: steps.credentials.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROJECT: pachinko-pusher
+          BRANCH: main
+        run: |
+          : "${PROJECT:?}" "${BRANCH:?}" "${CLOUDFLARE_ACCOUNT_ID:?}" "${CLOUDFLARE_API_TOKEN:?}"
+          npx --yes wrangler@4.177.0 pages deploy upload --project-name "$PROJECT" --branch "$BRANCH" --commit-hash "$GITHUB_SHA"
